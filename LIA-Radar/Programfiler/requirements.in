@@ -1,0 +1,13 @@
+# Direct dependencies used to generate the exact, hash-verified requirements.lock.
+Flask>=3.0,<4
+requests>=2.31,<3
+feedparser>=6,<7
+pypdf>=5,<8
+pdfplumber>=0.11,<1
+python-docx>=1.1,<2
+openpyxl>=3.1,<4
+python-pptx>=1,<2
+reportlab>=4.2,<6
+defusedxml>=0.7.1,<1
+winotify>=1.1.0,<2; sys_platform == 'win32'
+keyring>=25.0,<27; sys_platform == 'win32'

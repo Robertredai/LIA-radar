@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">{% endblock %}
+{% block content %}
+<section class="company-import-header map-page-header">
+  <div>
+    <p class="eyebrow">SVERIGE · DELAD FÖRETAGSDATA</p>
+    <h1 class="page-title">Företagskarta</h1>
+    <p class="page-sub">Markörer kommer från samma företagsprofiler som registret och översikten. Företag utan koordinater finns kvar i registret men placeras inte på kartan.</p>
+  </div>
+  <a class="btn" href="{{ url_for('company.company_list') }}">🏢 Företagsregister</a>
+</section>
+
+<div class="map-stats-row">
+  <div><strong>{{ company_count }}</strong><span>företag totalt</span></div>
+  <div><strong>{{ mapped_count }}</strong><span>med koordinater</span></div>
+  <div><strong>{{ company_count - mapped_count }}</strong><span>saknar koordinater</span></div>
+</div>
+
+<section class="panel map-control-panel">
+  <div class="filters map-filters">
+    <label class="map-search-label">Sök företag / plats
+      <input type="search" id="map-search" placeholder="Namn, webbplats, ort eller län">
+    </label>
+    <label>Län
+      <select id="map-county"><option value="">Alla län</option>{% for county in counties %}<option value="{{ county }}">{{ county }}</option>{% endfor %}</select>
+    </label>
+    <label>IT-säkerhetsområde
+      <select id="map-category">
+        <option value="">Alla områden</option>
+        <option>Blue Team</option><option>Red Team</option><option>Övrig IT-säkerhet</option>
+      </select>
+    </label>
+    <label>Signalstatus
+      <select id="map-status">
+        <option value="">Alla statusar</option>
+        {% for status, label in status_labels.items() %}<option value="{{ status }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" id="map-reset" type="button">Rensa filter</button>
+  </div>
+</section>
+
+<div class="map-layout">
+  <section class="panel map-panel">
+    <div class="panel-head"><h2>📍 Företag med koordinater</h2><span id="map-visible-count" class="badge badge-src">{{ mapped_count }} företag</span></div>
+    <div id="company-map" class="company-map" data-map-points data-points-id="company-map-points" aria-label="Interaktiv karta över företag"></div>
+    <p class="map-attribution-note">Kartplattor laddas endast för det område du visar. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Rapportera ett kartfel ↗</a></p>
+  </section>
+  <aside class="map-side-column">
+    <section class="panel map-results-panel">
+      <div class="panel-head"><h2>Matchande företag</h2></div>
+      <p id="map-empty" class="empty" hidden>Inga företag med koordinater matchar filtren.</p>
+      <ul id="map-results" class="map-results-list"></ul>
+    </section>
+    <section class="panel unmapped-panel">
+      <div class="panel-head"><h2>Utan koordinater</h2><span class="badge badge-score">{{ unmapped|length }}</span></div>
+      <p class="hint">Dessa profiler sparas som vanligt och kan placeras senare från företagsprofilen.</p>
+      {% if unmapped %}<ul class="unmapped-list">
+        {% for company in unmapped %}<li><a href="{{ url_for('company.company_edit', company_id=company.id) }}">{{ company.name }}</a><span>{{ company.street_address or company.location or company.county or 'Plats ej angiven' }}</span></li>{% endfor %}
+      </ul>{% else %}<p class="empty">Alla profiler har koordinater.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+
+<script type="application/json" id="company-map-points">{{ map_points|tojson }}</script>
+{% endblock %}
+{% block extra_scripts %}
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='maps.js') }}"></script>
+{% endblock %}

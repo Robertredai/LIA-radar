@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="company-import-header">
+  <div>
+    <p class="eyebrow">IMPORTKORG · GRANSKA FÖRE SPARNING</p>
+    <h1 class="page-title">Sortera material</h1>
+    <p class="page-sub">Kontrollera förslagen. Appen föreslår historisk signal som standard och skapar aldrig en bekräftad aktiv möjlighet automatiskt.</p>
+  </div>
+  <a class="btn" href="{{ url_for('main.material_inbox') }}">← Till importkorgen</a>
+</section>
+
+{% if error %}<div class="flash import-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+  <div class="panel-head"><h2>Källa</h2><span class="badge badge-src">{{ 'Dokument' if item.source_type == 'document' else 'Länk' }}</span></div>
+  <p><strong>{{ item.source_name }}</strong></p>
+  {% if item.source_url %}<p><a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">Öppna källan ↗</a></p>{% endif %}
+  {% if item.extraction_note %}<p class="hint">{{ item.extraction_note }}</p>{% endif %}
+  {% if item.extracted_text %}
+  <details class="material-source-text"><summary>Visa extraherad text (sparas lokalt i importkorgen)</summary><pre>{{ item.extracted_text }}</pre></details>
+  {% else %}<p class="hint">Ingen text har hämtats. Du kan fylla i uppgifterna manuellt nedan.</p>{% endif %}
+</section>
+
+<section class="panel import-panel">
+  <div class="panel-head"><h2>Föreslagna uppgifter</h2><span class="badge badge-score">GRANSKA FÖRE SPARNING</span></div>
+  <form method="post" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <label>Företag
+        <input type="text" name="company_name" maxlength="200" value="{{ draft.get('company_name','') }}">
+      </label>
+      <label>Företagets webbplats
+        <input type="url" name="website" maxlength="300" value="{{ draft.get('website','') }}" placeholder="https://…">
+      </label>
+      <label>Ort / plats
+        <input type="text" name="location" maxlength="160" value="{{ draft.get('location','') }}">
+      </label>
+      <label>Län
+        <input type="text" name="county" maxlength="120" value="{{ draft.get('county','') }}">
+      </label>
+      <label>Titel / signal
+        <input type="text" name="title" maxlength="220" value="{{ draft.get('title','') }}" placeholder="Exempelvis LIA SOC-praktik">
+      </label>
+      <label>Typ
+        <select name="opportunity_type">
+          <option value="" {% if not draft.get('opportunity_type') %}selected{% endif %}>Inte angiven / osäker</option>
+          {% for value in opportunity_types %}<option value="{{ value }}" {% if draft.get('opportunity_type') == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Status
+        <select name="status" required>
+          {% for value in statuses %}<option value="{{ value }}" {% if draft.get('status') == value %}selected{% endif %}>{{ status_labels[value] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Publicerad
+        <input type="date" name="published_date" value="{{ draft.get('published_date','') }}">
+      </label>
+      <label>Sista ansökningsdag
+        <input type="date" name="deadline_date" value="{{ draft.get('deadline_date','') }}">
+      </label>
+      <label>Startdatum
+        <input type="date" name="start_date" value="{{ draft.get('start_date','') }}">
+      </label>
+      <label>Slutdatum
+        <input type="date" name="end_date" value="{{ draft.get('end_date','') }}">
+      </label>
+      <label>Kontakt (om uttryckligen angiven)
+        <input type="text" name="contact" maxlength="300" value="{{ draft.get('contact','') }}">
+      </label>
+      <label class="full">Kort sammanfattning
+        <textarea name="summary" rows="3" maxlength="600">{{ draft.get('summary','') }}</textarea>
+      </label>
+      <label class="full">Egna anteckningar
+        <textarea name="notes" rows="3" maxlength="1200">{{ draft.get('notes','') }}</textarea>
+      </label>
+    </div>
+    <fieldset class="category-fieldset">
+      <legend>Områden som stöds av källan</legend>
+      <div class="category-options">
+        {% for category in categories %}
+        <label class="check category-check"><input type="checkbox" name="categories" value="{{ category }}" {% if category in draft.get('categories', []) %}checked{% endif %}><span>{{ category }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% if matches %}
+    <div class="match-review">
+      <strong>Exakt företagsmatchning hittades</strong>
+      <p>Välj rätt befintlig profil. Ingen profil sammanfogas automatiskt.</p>
+      <label>Befintlig profil
+        <select name="company_choice" required><option value="">Välj profil…</option>{% for company in matches %}<option value="{{ company.id }}">{{ company.name }}{% if company.website %} · {{ company.website }}{% endif %}</option>{% endfor %}</select>
+      </label>
+    </div>
+    {% elif draft.get('company_name') %}<input type="hidden" name="company_choice" value="new"><p class="match-note">Ingen exakt matchning hittades. En profil skapas när du sparar.</p>
+    {% else %}<input type="hidden" name="company_choice" value="no_company"><p class="match-note">Företag saknas. Signalen kan sparas utan företagsprofil.</p>{% endif %}
+    <div class="import-actions">
+      <a class="btn" href="{{ url_for('main.material_inbox') }}">Avbryt</a>
+      <button class="btn btn-yellow" type="submit">Spara som granskad företagssignal</button>
+    </div>
+  </form>
+  <form method="post" action="{{ url_for('main.dismiss_material', item_id=item.id) }}" class="material-dismiss-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger" type="submit">Avvisa importpost</button>
+  </form>
+</section>
+{% endblock %}

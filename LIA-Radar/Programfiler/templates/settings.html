@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="page-title">⚙️ Inställningar</h1>
+
+<section class="panel">
+  <h2>Datakällor</h2>
+  <p class="hint">Välj vilka källor som ska användas när du klickar på <strong>Starta sökning</strong>.</p>
+  <form method="post" action="{{ url_for('main.save_collectors') }}" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="check"><input type="checkbox" name="collector_rss" {% if collector_rss %}checked{% endif %}> RSS-flöden &amp; sökmotorer (Google News, Bing News + egna flöden)</label>
+    <label class="check"><input type="checkbox" name="collector_jobtech" {% if collector_jobtech %}checked{% endif %}> JobTech API (Arbetsförmedlingen / Platsbanken)</label>
+    <button type="submit" class="btn btn-yellow">Spara källor</button>
+  </form>
+  {% if jobtech_latest and jobtech_latest.error %}
+  <form method="post" action="{{ url_for('main.retry_source') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="source_kind" value="jobtech">
+    <button class="btn" type="submit">↻ Försök igen med JobTech</button>
+    <span class="hint">Senaste fel: {{ jobtech_latest.error }}</span>
+  </form>
+  {% endif %}
+</section>
+
+<section class="panel" id="job-sources">
+  <h2>Valda jobb- och LIA-sidor</h2>
+  <p class="hint">Vid sökning kontrolleras bara aktiva sidor i den här listan — inte den tidigare breda webbplatslistan. Lägg till offentliga jobb-/karriärsidor eller enskilda annonser. Hämtning beror på sidans format och tillåtelser; appen respekterar robots.txt och kringgår inte blockeringar. Välj per källa om matchande träffar ska sparas direkt eller hamna i granskningskön. Atea-annonsen är förvald för direktsparning enligt din instruktion.</p>
+  <ul class="feed-list">
+    {% for s in job_page_sources %}
+      <li class="feed-row" style="align-items:flex-start; flex-wrap:wrap">
+        <form method="post" action="{{ url_for('main.update_job_page_source', source_id=s.id) }}" class="feed-add" style="flex:1; min-width:260px; margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" name="name" value="{{ s.name }}" aria-label="Namn" maxlength="160" required>
+          <input type="url" name="url" value="{{ s.url }}" aria-label="HTTPS-URL" required>
+          <select name="source_kind" aria-label="Sidtyp">
+            <option value="listing" {% if s.source_kind == 'listing' %}selected{% endif %}>Listningssida</option>
+            <option value="detail" {% if s.source_kind == 'detail' %}selected{% endif %}>Enskild annons</option>
+          </select>
+          <label class="check"><input type="checkbox" name="auto_import" value="1" {% if s.auto_import %}checked{% endif %}> Spara matchningar direkt</label>
+          <button type="submit" class="btn btn-yellow">Spara</button>
+        </form>
+        <form method="post" action="{{ url_for('main.toggle_job_page_source', source_id=s.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="icon-btn" title="{% if s.active %}Inaktivera{% else %}Aktivera{% endif %}">{% if s.active %}⏸{% else %}▶{% endif %}</button>
+        </form>
+        <form method="post" action="{{ url_for('main.delete_job_page_source', source_id=s.id) }}" class="inline" data-confirm="Ta bort sidan från listan?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="icon-btn danger" title="Ta bort">🗑</button>
+        </form>
+        {% if not s.active %}<span class="badge badge-src">Inaktiv</span>{% endif %}
+        <small class="hint" style="width:100%">Senast kontrollerad: {{ s.last_checked or 'inte ännu' }}{% if s.last_result %} · {{ s.last_result }}{% endif %}</small>
+        {% if s.active and s.last_result in ['error','skipped'] %}<form method="post" action="{{ url_for('main.retry_source') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="source_kind" value="job_page"><input type="hidden" name="source_id" value="{{ s.id }}"><button class="btn" type="submit">↻ Försök igen med sidan</button></form>{% endif %}
+      </li>
+    {% else %}
+      <li>Inga valda sidor ännu.</li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('main.add_job_page_source') }}" class="feed-add">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="name" placeholder="Namn, t.ex. Företag – lediga jobb" maxlength="160" required>
+    <input type="url" name="url" placeholder="https://…" required>
+    <select name="source_kind" aria-label="Sidtyp">
+      <option value="listing">Listningssida</option>
+      <option value="detail">Enskild annons</option>
+    </select>
+    <label class="check"><input type="checkbox" name="auto_import" value="1"> Spara matchningar direkt</label>
+    <button type="submit" class="btn btn-yellow">Lägg till sida</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>RSS-flöden</h2>
+  <p class="hint">Flöden hämtas enligt flödets egna villkor för personligt bruk. Lägg till egna flöden med sökfrågor från t.ex. Google News eller Bing News.</p>
+  <ul class="feed-list">
+    {% for f in feeds %}
+      <li class="feed-row">
+        <div class="feed-info">
+          <strong>{{ f.name }}</strong>
+          <span class="feed-url">{{ f.url }}</span>
+        </div>
+        <form method="post" action="{{ url_for('main.toggle_feed', feed_id=f.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="icon-btn" title="{% if f.active %}Inaktivera{% else %}Aktivera{% endif %}">{% if f.active %}⏸{% else %}▶{% endif %}</button>
+        </form>
+        <form method="post" action="{{ url_for('main.delete_feed', feed_id=f.id) }}" class="inline" data-confirm="Ta bort flödet?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="icon-btn danger" title="Ta bort">🗑</button>
+        </form>
+        {% if not f.active %}<span class="badge badge-src">Inaktiv</span>{% endif %}
+        {% if f.latest_run and f.latest_run.error %}<span class="hint">Senaste fel: {{ f.latest_run.error }}</span>{% if f.active %}<form method="post" action="{{ url_for('main.retry_source') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="source_kind" value="rss"><input type="hidden" name="feed_id" value="{{ f.id }}"><button class="btn" type="submit">↻ Försök igen</button></form>{% endif %}{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('main.add_feed') }}" class="feed-add">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="name" placeholder="Namn, t.ex. Google News – LIA SOC" required>
+    <input type="url" name="url" placeholder="https://…/rss" required>
+    <button type="submit" class="btn btn-yellow">Lägg till flöde</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Bevakning &amp; matchning</h2>
+  <p class="hint">Här visas standardorden som används för att klassificera annonser. Lägg till egna synonymer per område och LIA/praktik; de jämförs bokstavligt mot både rubrik och beskrivning. Högst 20 unika egna fraser skickas som extra sökningar till Platsbanken per körning.</p>
+  <div class="keyword-grid">
+    {% for group, terms in builtin_term_labels.items() %}
+    <article class="keyword-card">
+      <h3>{{ group }}</h3>
+      <p class="keyword-builtins">{{ terms|join(', ') }}</p>
+      {% if group == 'Blue Team' %}{% set custom_key = 'blue' %}
+      {% elif group == 'Red Team' %}{% set custom_key = 'red' %}
+      {% elif group == 'Övrig IT-säkerhet' %}{% set custom_key = 'other' %}
+      {% elif group == 'LIA / praktik' %}{% set custom_key = 'lia' %}{% endif %}
+      <label>Egna ord/fraser (ett per rad, högst 20)
+        <textarea name="custom_{{ custom_key }}" rows="3" form="keyword-form" maxlength="4000">{{ custom_keywords[custom_key]|join('\n') }}</textarea>
+      </label>
+    </article>
+    {% endfor %}
+  </div>
+  <details class="keyword-query-details">
+    <summary>Visa standardfraser som hämtas från Platsbanken</summary>
+    <ul class="keyword-query-list">{% for query in jobtech_queries %}<li>{{ query }}</li>{% endfor %}</ul>
+    <p class="hint">Egna ord blir extra Platsbanken-frågor. RSS-flöden använder sina egna sökfrågor; egna RSS-flöden läggs till ovan.</p>
+  </details>
+  <form id="keyword-form" method="post" action="{{ url_for('main.save_keywords') }}" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Undantagsord i annonstiteln
+      <textarea name="keywords_exclude" rows="5" maxlength="4000">{{ keywords_exclude }}</textarea>
+    </label>
+    <button type="submit" class="btn btn-yellow">Spara sök- och matchningsord</button>
+  </form>
+</section>
+
+<section class="panel" id="source-runs">
+  <h2>Senaste sökningar</h2>
+  {% if runs %}
+    <table class="runs-table">
+      <thead>
+        <tr><th>Tid</th><th>Källa</th><th>Hittade</th><th>Nya</th><th>Överhoppade</th><th>Fel</th></tr>
+      </thead>
+      <tbody>
+        {% for r in runs %}
+          <tr>
+            <td>{{ r.started_at[:16] }}</td>
+            <td>{{ r.source }}</td>
+            <td>{{ r.found }}</td>
+            <td>{{ r.imported }}</td>
+            <td>{{ r.skipped }}</td>
+            <td class="run-error">{{ r.error or '' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">Inga sökningar körda ännu. Klicka på <strong>Starta sökning</strong> på Översikt.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Om LIA Radar</h2>
+  <dl class="kv">
+    <dt>Version</dt><dd>Automatisk insamling – tre IT-säkerhetsområden</dd>
+    <dt>Databas</dt><dd><code>data/lia_radar.db</code> (SQLite, lokal)</dd>
+    <dt>Sparade möjligheter</dt><dd>{{ total }}</dd>
+    <dt>Fiktiva exempel</dt><dd>{{ seed_count }} poster (inga nya skapas)</dd>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>Datahantering</h2>
+  <p class="hint">Skapa en konsekvent SQLite-backup av databasen när du vill spara eller flytta dina uppgifter. Backup-filen innehåller möjligheter, anteckningar, företag, bevakningar och inställningar; förvara den säkert.</p>
+  <div class="settings-export-actions">
+    <a class="btn btn-yellow" href="{{ url_for('main.export_opportunities_csv') }}">⬇ Exportera möjligheter som CSV</a>
+    <a class="btn" href="{{ url_for('main.download_database_backup') }}">⬇ Ladda ner databasbackup</a>
+  </div>
+  <p class="hint">Inga fiktiva möjligheter skapas. Knappen nedan tar bort eventuella exempelposter från äldre versioner.</p>
+  <form method="post" action="{{ url_for('main.delete_seed') }}" data-confirm="Ta bort eventuella exempelposter?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn">Rensa eventuella exempelposter</button>
+  </form>
+</section>
+{% endblock %}

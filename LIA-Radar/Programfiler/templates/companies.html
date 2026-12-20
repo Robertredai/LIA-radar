@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="company-import-header">
+  <div>
+    <p class="eyebrow">GEMENSAM KUNSKAPSBAS</p>
+    <h1 class="page-title">Företagsregister</h1>
+    <p class="page-sub">En profil per företag, med importerade signaler och befintliga jobbträffar samlade på samma ställe.</p>
+  </div>
+  <div class="company-header-actions">
+    <a class="btn" href="{{ url_for('company.export_companies_pdf') }}">⬇ Exportera hela registret som PDF</a>
+    <a class="btn btn-yellow" href="{{ url_for('company.company_new') }}">＋ Lägg till företag</a>
+  </div>
+</section>
+
+<div class="company-summary-strip">
+  <div><strong>{{ company_count }}</strong><span>företag</span></div>
+  <div><strong>{{ mapped_count }}</strong><span>med koordinater</span></div>
+  <a href="{{ url_for('main.material_inbox') }}#post-import">🗂️ Importera material</a>
+</div>
+
+<section class="panel">
+  <form method="get" action="{{ url_for('company.company_list') }}" class="filters company-filters">
+    <input type="search" name="q" value="{{ q }}" placeholder="Sök företag, webbplats eller plats">
+    <select name="county">
+      <option value="">Alla län</option>
+      {% for item in counties %}<option value="{{ item }}" {% if county == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+    </select>
+    <select name="sort">
+      <option value="name" {% if sort == 'name' %}selected{% endif %}>Namn A–Ö</option>
+      <option value="signals" {% if sort == 'signals' %}selected{% endif %}>Flest signaler</option>
+      <option value="recent" {% if sort == 'recent' %}selected{% endif %}>Senast uppdaterade</option>
+    </select>
+    <label class="check"><input type="checkbox" name="recurring" value="1" {% if recurring %}checked{% endif %}> Återkommande</label>
+    <button class="btn" type="submit">Visa</button>
+  </form>
+</section>
+
+{% if companies %}
+<div class="company-grid">
+  {% for company in companies %}
+  <article class="panel company-card">
+    <div class="company-card-head">
+      <div class="company-monogram">{{ company.name[:1]|upper }}</div>
+      <div class="company-card-title">
+        <h2><a href="{{ url_for('company.company_profile', company_id=company.id) }}">{{ company.name }}</a></h2>
+        {% if company.website %}<a class="company-web" href="{{ company.website }}" target="_blank" rel="noopener noreferrer">{{ company.website }} ↗</a>{% endif %}
+      </div>
+    </div>
+    <div class="company-place">{% if company.location %}📍 {{ company.location }}{% endif %}{% if company.county %}{% if company.location %} · {% endif %}{{ company.county }}{% endif %}{% if not company.location and not company.county %}Plats ej angiven{% endif %}</div>
+    <div class="company-metrics">
+      <span><strong>{{ company.signal_count + company.opportunity_count }}</strong> signaler/träffar</span>
+      {% if company.active_count %}<span class="badge cat-lia">{{ company.active_count }} aktuell{% if company.active_count != 1 %}a{% endif %}</span>{% endif %}
+      {% if company.monitoring_active %}<span class="badge badge-score">🔔 Bevakas</span>{% endif %}
+      {% if company.latitude is not none and company.longitude is not none %}<span class="badge badge-src">📍 Koordinater{% if company.coordinate_precision == 'approximate' %} · ungefärliga{% endif %}</span>{% endif %}
+    </div>
+    <a class="btn company-open" href="{{ url_for('company.company_profile', company_id=company.id) }}">Visa företagsprofil →</a>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="panel empty-company-panel">
+  <div class="empty-company-icon">🏢</div>
+  <h2>Inga företag hittades</h2>
+  <p class="empty">Ändra sökningen eller lägg till ett företag manuellt. Importerade inlägg kan också skapa en profil när du granskar dem.</p>
+  <a class="btn btn-yellow" href="{{ url_for('company.company_new') }}">Lägg till företag</a>
+</section>
+{% endif %}
+{% endblock %}

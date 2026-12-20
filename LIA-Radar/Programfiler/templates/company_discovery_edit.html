@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="eyebrow"><a href="{{ url_for('main.material_inbox') }}#post-import">IMPORTERA MATERIAL</a> · REDIGERA</p>
+<h1 class="page-title">Redigera företagssignal</h1>
+<p class="page-sub">Ändra bara uppgifter du kan belägga. Den ursprungliga inklistrade texten finns inte sparad.</p>
+{% if error %}<div class="flash import-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel import-panel">
+  <form method="post" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <label>Företag
+        <select name="company_id">
+          <option value="">Ingen företagsprofil</option>
+          {% for company in companies %}<option value="{{ company.id }}" {% if item.company_id|string == company.id|string %}selected{% endif %}>{{ company.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Titel / roll
+        <input type="text" name="title" maxlength="220" value="{{ item.title or '' }}">
+      </label>
+      <label>Typ av möjlighet
+        <select name="opportunity_type">
+          <option value="">Inte angiven</option>
+          {% for value in opportunity_types %}<option value="{{ value }}" {% if item.opportunity_type == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Status
+        <select name="status" required>
+          {% for value in statuses %}<option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ status_labels[value] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Källa
+        <input type="text" name="source_name" maxlength="160" value="{{ item.source_name or '' }}">
+      </label>
+      <label>Originallänk
+        <input type="url" name="source_url" maxlength="2048" value="{{ item.source_url or '' }}">
+      </label>
+      <label>Företagets webbplats
+        <input type="url" name="company_website" maxlength="300" value="{{ item.company_website or '' }}">
+      </label>
+      <label>Ort / plats
+        <input type="text" name="location" maxlength="160" value="{{ item.location or '' }}">
+      </label>
+      <label>Län
+        <input type="text" name="county" maxlength="120" value="{{ item.county or '' }}">
+      </label>
+    </div>
+    <fieldset class="category-fieldset">
+      <legend>IT-säkerhetsområden</legend>
+      <div class="category-options">
+        {% for category in categories %}<label class="check category-check"><input type="checkbox" name="categories" value="{{ category }}" {% if category in item.categories %}checked{% endif %}><span>{{ category }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    <div class="form-grid">
+      <label>Publiceringsdatum<input type="date" name="published_date" value="{{ item.published_date or '' }}"></label>
+      <label>Sista ansökningsdag<input type="date" name="deadline_date" value="{{ item.deadline_date or '' }}"></label>
+      <label>Startdatum<input type="date" name="start_date" value="{{ item.start_date or '' }}"></label>
+      <label>Slutdatum<input type="date" name="end_date" value="{{ item.end_date or '' }}"></label>
+      <label class="full">Kontakt (endast uttryckligen angiven)<input type="text" name="contact" maxlength="300" value="{{ item.contact or '' }}"></label>
+      <label class="full">Sammanfattning<textarea name="summary" rows="3" maxlength="600">{{ item.summary or '' }}</textarea></label>
+      <label class="full">Anteckningar<textarea name="notes" rows="3" maxlength="1200">{{ item.notes or '' }}</textarea></label>
+    </div>
+    <div class="import-actions">
+      {% if item.company_id %}<a class="btn" href="{{ url_for('company.company_profile', company_id=item.company_id) }}">Avbryt</a>{% else %}<a class="btn" href="{{ url_for('main.material_inbox') + '#post-import' }}">Avbryt</a>{% endif %}
+      <button class="btn btn-yellow" type="submit">Spara ändringar</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

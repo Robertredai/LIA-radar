@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="eyebrow"><a href="{{ url_for('company.company_list') }}">FÖRETAGSREGISTER</a> · PROFIL</p>
+<h1 class="page-title">{% if mode == 'edit' %}Redigera företag{% else %}Lägg till företag{% endif %}</h1>
+<p class="page-sub">Koordinater är valfria. En ungefärlig ortspunkt kan användas när exakt adress inte är känd.</p>
+{% if error %}<div class="flash import-error" role="alert">{{ error }}</div>{% endif %}
+
+<section class="panel company-form-panel">
+  <form method="post" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <label>Företagsnamn <span class="required-mark">*</span>
+        <input type="text" name="name" maxlength="200" required value="{{ company.get('name', '') }}">
+      </label>
+      <label>Webbplats
+        <input type="url" name="website" maxlength="300" value="{{ company.get('website') or '' }}" placeholder="https://…">
+        <small>Behövs för att bevakningen ska kunna läsa företagets egna event-, nyhets- och artikelsidor.</small>
+      </label>
+      <label>Ort / plats
+        <input type="text" name="location" maxlength="160" value="{{ company.get('location') or '' }}" placeholder="Till exempel Kista">
+      </label>
+      <label>Län
+        <input type="text" name="county" maxlength="120" value="{{ company.get('county') or '' }}" placeholder="Till exempel Stockholms län">
+      </label>
+      <label class="full">Gatuadress (valfri; används för platsförslag)
+        <input type="text" name="street_address" maxlength="300" value="{{ company.get('street_address') or '' }}" placeholder="Gata och nummer, om det finns">
+      </label>
+      <label>Kontaktperson
+        <input type="text" name="contact_name" maxlength="200" value="{{ company.get('contact_name') or '' }}">
+      </label>
+      <label>Kontaktens roll
+        <input type="text" name="contact_role" maxlength="160" value="{{ company.get('contact_role') or '' }}">
+      </label>
+      <label>Kontakt e-post
+        <input type="email" name="contact_email" maxlength="254" value="{{ company.get('contact_email') or '' }}">
+      </label>
+      <label>Kontakt telefon
+        <input type="text" name="contact_phone" maxlength="80" value="{{ company.get('contact_phone') or '' }}">
+      </label>
+      <label>Latitud (valfri)
+        <input type="number" step="any" min="-90" max="90" name="latitude" value="{{ company.get('latitude') if company.get('latitude') is not none else '' }}" placeholder="59.403">
+      </label>
+      <label>Longitud (valfri)
+        <input type="number" step="any" min="-180" max="180" name="longitude" value="{{ company.get('longitude') if company.get('longitude') is not none else '' }}" placeholder="17.944">
+      </label>
+      <label>Koordinatprecision
+        <select name="coordinate_precision">
+          <option value="">Ingen koordinat</option>
+          <option value="exact" {% if company.get('coordinate_precision') == 'exact' %}selected{% endif %}>Exakt</option>
+          <option value="approximate" {% if company.get('coordinate_precision') == 'approximate' %}selected{% endif %}>Ungefärlig ortspunkt</option>
+        </select>
+      </label>
+      <label>Koordinatkälla / anteckning
+        <input type="text" name="coordinate_source" maxlength="120" value="{{ company.get('coordinate_source') or '' }}" placeholder="Till exempel manuellt placerad">
+      </label>
+      <label class="full">Anteckningar
+        <textarea name="notes" rows="4" maxlength="2000">{{ company.get('notes') or '' }}</textarea>
+      </label>
+    </div>
+
+    {% if matches %}
+    <div class="match-review">
+      <strong>Granska möjlig dubblett</strong>
+      <p>Profil(er) med exakt normaliserat namn eller webbplats hittades. Jämför innan du väljer.</p>
+      <ul class="candidate-list">
+        {% for candidate in matches %}<li><a href="{{ url_for('company.company_profile', company_id=candidate.id) }}" target="_blank">{{ candidate.name }}</a>{% if candidate.website %} · {{ candidate.website }}{% endif %}{% if candidate.location %} · {{ candidate.location }}{% endif %}</li>{% endfor %}
+      </ul>
+      <label class="match-select-label">Beslut
+        <select name="duplicate_choice" required>
+          <option value="">Välj efter granskning…</option>
+          {% if mode == 'new' %}{% for candidate in matches %}<option value="{{ candidate.id }}">Använd befintlig profil: {{ candidate.name }}</option>{% endfor %}{% endif %}
+          <option value="separate">Bekräfta att detta är ett separat företag</option>
+          {% if mode == 'edit' %}<option value="cancel">Avbryt redigeringen</option>{% endif %}
+        </select>
+      </label>
+      <small>Profiler sammanfogas aldrig automatiskt.</small>
+    </div>
+    {% endif %}
+
+    <div class="coordinate-help">
+      <strong>Kartan behöver koordinater</strong>
+      <p>Företagsnamn och adress sparas i profilen men räcker inte ensamma för att placera en markör. Ange latitud och longitud manuellt om du vill visa företaget på kartan.</p>
+    </div>
+    <div class="import-actions">
+      <a class="btn" href="{% if mode == 'edit' and company.get('id') %}{{ url_for('company.company_profile', company_id=company.get('id')) }}{% else %}{{ url_for('company.company_list') }}{% endif %}">Avbryt</a>
+      <button class="btn btn-yellow" type="submit" name="action" value="save">{% if mode == 'edit' %}Spara profil{% else %}Skapa företagsprofil{% endif %}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

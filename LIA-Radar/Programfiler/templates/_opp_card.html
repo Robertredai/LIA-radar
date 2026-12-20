@@ -1,0 +1,47 @@
+<article class="panel opp-card status-{{ o.status|lower }}">
+  <div class="opp-card-head">
+    <div class="opp-card-title">
+      {% if o.url %}
+        <a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.title }}</a>
+      {% else %}
+        <span>{{ o.title }}</span>
+      {% endif %}
+      <div class="opp-meta">
+        {% if o.company %}<span>🏢 {{ o.company }}</span>{% endif %}
+        {% if o.location %}<span>📍 {{ o.location }}</span>{% endif %}
+        <span>📅 Sparad {{ o.date_label }}</span>
+        {% if o.published_at %}<span>Publicerad {{ o.published_at[:10] }}</span>{% endif %}
+        {% if o.deadline_date %}<span class="{% if o.freshness_state == 'expired' %}text-danger{% endif %}">⏳ Sista ansökningsdag {{ o.deadline_date[:10] }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="opp-badges">
+      {% if o.opportunity_type %}<span class="badge cat-lia">{{ o.opportunity_type }}</span>{% endif %}
+      {% if o.category %}<span class="badge {{ o.cat_class }}">{{ o.category }}</span>{% endif %}
+      <span class="badge badge-src">{{ o.source }}</span>
+      {% if o.relevance_score %}<span class="badge badge-score">Relevans {{ o.relevance_score }}</span>{% endif %}
+      {% if o.freshness_label %}<span class="badge {% if o.freshness_state == 'expired' %}badge-expired{% else %}badge-stale{% endif %}">{{ o.freshness_label }}</span>{% endif %}
+    </div>
+  </div>
+  {% if o.notes %}<p class="opp-notes-preview"><strong>Mina anteckningar:</strong> {{ o.notes }}</p>{% endif %}
+  {% if o.description %}
+    <p class="opp-desc">{{ o.description }}</p>
+  {% endif %}
+  <div class="opp-actions">
+    <form method="post" action="{{ url_for('main.set_status', opp_id=o.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="status" class="auto-submit-on-change" title="Ändra status">
+        {% for s in statuses %}
+          <option value="{{ s }}" {% if o.status == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <form method="post" action="{{ url_for('main.toggle_flag', opp_id=o.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="icon-btn {% if o.flagged %}flagged{% endif %}" title="{% if o.flagged %}Ta bort flagga{% else %}Flagga som intressant{% endif %}">★</button>
+    </form>
+    <form method="post" action="{{ url_for('main.delete', opp_id=o.id) }}" class="inline" data-confirm="Ta bort denna möjlighet?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="icon-btn danger" title="Ta bort">🗑</button>
+    </form>
+  </div>
+</article>

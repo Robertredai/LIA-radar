@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>LIA Radar – IT Security</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='robot-hero-3') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui-refresh.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="mascot-circle"><img src="{{ url_for('static', filename='mascot.png', v='mascot-original-2') }}" alt="LIA Radar-maskot"></div>
+      <div>
+        <h1>LIA Radar</h1>
+        <p>IT Security</p>
+      </div>
+    </div>
+    <nav class="menu">
+      <a href="{{ url_for('main.overview') }}" class="menu-item {% if page == 'overview' %}active{% endif %}"><span class="menu-icon">🏠</span> Översikt</a>
+      <a href="{{ url_for('main.lia_dashboard') }}" class="menu-item {% if page == 'lia' %}active{% endif %}"><span class="menu-icon">🎓</span> LIA / praktik</a>
+      <a href="{{ url_for('main.search') }}" class="menu-item {% if page == 'search' %}active{% endif %}"><span class="menu-icon">🔍</span> Sök nu</a>
+      <a href="{{ url_for('main.inbox') }}" class="menu-item {% if page == 'inbox' %}active{% endif %}"><span class="menu-icon">📥</span> Nya fynd</a>
+      <a href="{{ url_for('company.company_list') }}" class="menu-item {% if page == 'companies' %}active{% endif %}"><span class="menu-icon">🏢</span> Företag</a>
+      <a href="{{ url_for('company.company_map') }}" class="menu-item {% if page == 'map' %}active{% endif %}"><span class="menu-icon">🗺️</span> Företagskarta</a>
+      <a href="{{ url_for('main.company_radar') }}" class="menu-item {% if page == 'radar' %}active{% endif %}"><span class="menu-icon">🔔</span> Företagsbevakning</a>
+      <a href="{{ url_for('main.material_inbox') }}" class="menu-item {% if page == 'material' %}active{% endif %}"><span class="menu-icon">🗂️</span> Importera material</a>
+      <a href="{{ url_for('main.settings') }}" class="menu-item {% if page == 'settings' %}active{% endif %}"><span class="menu-icon">⚙️</span> Inställningar</a>
+    </nav>
+    <div class="side-bottom">
+      <p class="keep-going">Keep Going!</p>
+      <svg class="pixel-skyline" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true">
+        <g fill="#0e3a6e">
+          <rect x="0" y="25" width="34" height="35"/>
+          <rect x="30" y="12" width="26" height="48"/>
+          <rect x="52" y="30" width="40" height="30"/>
+          <rect x="88" y="8" width="24" height="52"/>
+          <rect x="108" y="22" width="36" height="38"/>
+          <rect x="140" y="16" width="28" height="44"/>
+          <rect x="164" y="32" width="38" height="28"/>
+          <rect x="198" y="10" width="24" height="50"/>
+          <rect x="218" y="26" width="22" height="34"/>
+        </g>
+        <g fill="#ffd23f">
+          <rect x="38" y="20" width="5" height="6"/>
+          <rect x="96" y="18" width="5" height="6"/>
+          <rect x="96" y="32" width="5" height="6"/>
+          <rect x="120" y="30" width="5" height="6"/>
+          <rect x="148" y="26" width="5" height="6"/>
+          <rect x="206" y="20" width="5" height="6"/>
+          <rect x="206" y="36" width="5" height="6"/>
+        </g>
+      </svg>
+    </div>
+  </aside>
+
+  <main class="main">
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flashes">
+          {% for message in messages %}
+            <div class="flash">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    <div id="collection-status" class="collection-status" data-status="{{ collection_state.status }}" data-finished-at="{{ collection_state.finished_at }}" data-core-finished-at="{{ collection_state.core_finished_at }}" data-status-url="{{ url_for('main.collection_status') }}" role="status" aria-live="polite" {% if collection_state.status == 'idle' %}hidden{% endif %}>
+      <span class="collection-thinking" aria-hidden="true">⟳</span>
+      <span id="collection-status-text">{{ collection_state.message }}</span>
+      <form id="cancel-collection-form" method="post" action="{{ url_for('main.cancel_collection') }}" {% if collection_state.status != 'running' %}hidden{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn">Avbryt sökning</button>
+      </form>
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+  {% block extra_scripts %}{% endblock %}
+  <script nonce="{{ csp_nonce }}">
+  (() => {
+    document.querySelectorAll('form[data-confirm]').forEach(form => {
+      form.addEventListener('submit', event => {
+        if (!window.confirm(form.dataset.confirm || 'Är du säker?')) event.preventDefault();
+      });
+    });
+    document.querySelectorAll('.auto-submit-on-change').forEach(control => {
+      control.addEventListener('change', () => control.form?.requestSubmit());
+    });
+    const banner = document.getElementById('collection-status');
+    const text = document.getElementById('collection-status-text');
+    const cancelForm = document.getElementById('cancel-collection-form');
+    if (banner && text) {
+      let hideTimer;
+      let completionRefreshScheduled = false;
+      const initialStatus = banner.dataset.status;
+      const initialFinishedAt = banner.dataset.finishedAt || '';
+      const initialCoreFinishedAt = banner.dataset.coreFinishedAt || '';
+      const render = state => {
+        banner.dataset.status = state.status || 'idle';
+        text.textContent = state.message || '';
+        banner.hidden = state.status === 'idle';
+        if (cancelForm) cancelForm.hidden = state.status !== 'running';
+        if (hideTimer) clearTimeout(hideTimer);
+        if (state.status === 'complete' || state.status === 'error' || state.status === 'cancelled') {
+          hideTimer = setTimeout(() => { banner.hidden = true; }, 12000);
+        }
+        const coreResultsChanged = state.core_finished_at &&
+          state.core_finished_at !== initialCoreFinishedAt;
+        const collectionChanged = state.finished_at &&
+          state.finished_at !== initialFinishedAt;
+        if (initialStatus === 'running' && (coreResultsChanged || collectionChanged) &&
+            !completionRefreshScheduled) {
+          completionRefreshScheduled = true;
+          setTimeout(() => window.location.reload(), 700);
+        }
+      };
+      const poll = async () => {
+        try {
+          const response = await fetch(banner.dataset.statusUrl, {cache: 'no-store', headers: {'Accept': 'application/json'}});
+          if (response.ok) {
+            const state = await response.json();
+            render(state);
+            if (state.status === 'running') setTimeout(poll, 1800);
+          }
+        } catch (_) { setTimeout(poll, 3000); }
+      };
+      if (banner.dataset.status === 'running') setTimeout(poll, 900);
+    }
+    if (cancelForm) {
+      cancelForm.addEventListener('submit', () => {
+        const button = cancelForm.querySelector('button[type="submit"]');
+        if (button) { button.disabled = true; button.textContent = 'Avbryter…'; }
+      });
+    }
+    document.querySelectorAll('form[data-busy-form]').forEach(form => {
+      form.addEventListener('submit', () => {
+        const button = form.querySelector('button[type="submit"]');
+        if (!button) return;
+        button.classList.add('is-thinking');
+        button.setAttribute('aria-busy', 'true');
+        const label = button.dataset.busyLabel;
+        if (label) button.dataset.originalText = button.textContent, button.textContent = '⟳ ' + label;
+      });
+    });
+  })();
+  </script>
+</body>
+</html>

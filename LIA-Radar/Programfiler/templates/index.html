@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="overview-topbar">
+  <div>
+    <h1>Välkommen till LIA Radar</h1>
+    <p class="overview-intro">Samla LIA-möjligheter, företag och uppföljningar på ett ställe.</p>
+  </div>
+  <div class="overview-actions">
+    <button type="button" class="btn about-creator-trigger" id="openCreatorDialog">👋 Om skaparen</button>
+    <a class="btn inbox-shortcut" href="{{ url_for('main.inbox') }}">📥 Nya fynd <span>{{ inbox_count }}</span></a>
+    <form method="post" action="{{ url_for('main.collect') }}" class="start-form" data-busy-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-start" data-busy-label="Sökningen startar…">🔎 Starta en ny sökning</button>
+    </form>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="bubble">
+    <h2>Bevaka LIA och praktik inom tre IT-säkerhetsområden:</h2>
+    <div class="hero-area-chips"><span>Blue Team</span><span>Red Team</span><span>Övrig IT-säkerhet</span></div>
+  </div>
+  <img class="hero-mascot" src="{{ url_for('static', filename='mascot-cutout.png', v='mascot-cutout-2') }}" alt="LIA Radar-roboten" loading="lazy">
+  {% include "_skyline.html" %}
+</section>
+
+
+<section class="stat-grid">
+  <a class="stat-card stat-blue" href="{{ url_for('main.search', track='lia', status='Ny') }}">
+    <span class="stat-icon">🔍</span><span class="stat-text"><strong>{{ new_count }}</strong><small>Nya LIA/praktikplatser{% if new_today %} · +{{ new_today }} idag{% endif %}</small></span>
+  </a>
+  <a class="stat-card stat-purple" href="{{ url_for('main.search', track='lia', status='Kontaktad') }}">
+    <span class="stat-icon">💼</span><span class="stat-text"><strong>{{ contacted_count }}</strong><small>Kontaktade företag</small></span>
+  </a>
+</section>
+
+<section class="panel home-opportunities-panel">
+  <div class="panel-head">
+    <div>
+      <h2>🎓 Senaste möjligheter</h2>
+      <p class="hint">LIA- och praktikmöjligheter samlas här.</p>
+    </div>
+    <form method="post" action="{{ url_for('main.collect') }}" class="inline" data-busy-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-yellow" data-busy-label="Uppdaterar jobb…">↻ Uppdatera möjligheter</button>
+    </form>
+  </div>
+  <div class="home-opportunity-grid">
+    <section class="home-opportunity-list">
+      <div class="home-subhead"><h3>Senaste LIA / praktik</h3><a class="btn" href="{{ url_for('main.lia_dashboard') }}">Alla LIA-träffar →</a></div>
+      {% if latest_lia_candidates %}
+      <div class="home-lia-review">
+        <h4>Nya LIA-träffar att granska</h4>
+        <p class="hint">Obekräftade webbfynd visas här direkt. Granska och rätta uppgifterna innan du sparar dem.</p>
+        {% for candidate in latest_lia_candidates %}
+        <article class="discovery-row radar-update">
+          <div class="discovery-mark">🎓</div>
+          <div class="discovery-main">
+            <div class="opp-badges"><span class="badge cat-lia">Obekräftad · granska</span><span class="badge badge-src">{{ candidate.category }}</span></div>
+            <strong><a href="{{ candidate.source_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.title }}</a></strong>
+            <span class="discovery-meta">{{ candidate.source_name }} · Hittad {{ candidate.discovered_at[:16] }}</span>
+          </div>
+          <div class="discovery-actions">
+            <a class="btn btn-yellow" href="{{ url_for('main.search', track='lia', review_source_candidate=candidate.id) }}">Granska</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if latest_lia %}
+      <ul class="opp-list">
+        {% for o in latest_lia %}
+        <li class="opp-row">
+          <span class="company-badge">{{ (o.company or o.title)[0]|upper }}</span>
+          <div class="opp-info">
+            {% if o.url %}<a class="opp-title" href="{{ o.url }}" target="_blank" rel="noopener noreferrer">{{ o.title }}</a>{% else %}<span class="opp-title">{{ o.title }}</span>{% endif %}
+            <span class="opp-company">{{ o.company or 'Företag ej angivet' }}</span>
+          </div>
+          {% if o.category %}<span class="badge {{ o.cat_class }}">{{ o.category }}</span>{% endif %}
+          <span class="opp-date">{{ o.date_label }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty">Inga LIA-/praktikträffar ännu. Starta en sökning för att hämta annonser.</p>{% endif %}
+    </section>
+
+  </div>
+</section>
+
+<section class="panel company-radar-home">
+  <div class="panel-head">
+    <div>
+      <h2>🔔 Företagsbevakning</h2>
+      <p class="hint">{{ watched_company_count }} bevakade företag · {{ unread_company_update_count }} nya företagsuppdateringar</p>
+    </div>
+    <div class="home-panel-actions">
+      <form method="post" action="{{ url_for('main.run_company_radar') }}" class="inline home-company-lookback-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="return_to" value="{{ url_for('main.overview') }}">
+        <label>Händelser från senaste
+          <select name="lookback_months" aria-label="Hur långt tillbaka ska företagshändelser hämtas?">
+            {% for months in lookback_choices %}<option value="{{ months }}" {% if months == lookback_months %}selected{% endif %}>{{ months }} mån</option>{% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="btn btn-yellow">Kontrollera företag</button>
+      </form>
+      <a class="btn" href="{{ url_for('main.company_radar') }}">Öppna Företagsbevakning →</a>
+    </div>
+  </div>
+  <div class="company-radar-home-grid">
+    <section class="company-radar-home-list">
+      <h3>📅 Events &amp; Webinars</h3>
+      {% if latest_company_events %}<ul class="compact-company-updates">
+        {% for update in latest_company_events %}
+        <li><a href="{{ update.source_url }}" target="_blank" rel="noopener noreferrer">{{ update.title }}</a><span><a href="{{ url_for('company.company_profile', company_id=update.company_id) }}">{{ update.company_name }}</a> · {{ (update.published_at or update.discovered_at)[:10] }}</span></li>
+        {% endfor %}
+      </ul>{% else %}<p class="empty">Inga nya event eller webbinarier hittades.</p>{% endif %}
+    </section>
+
+  </div>
+  {% if latest_company_opportunities %}
+  <section class="company-radar-home-opportunities">
+    <h3>💼 Jobb och praktik</h3>
+    <ul class="compact-company-updates">
+      {% for update in latest_company_opportunities %}
+      <li><a href="{{ update.source_url }}" target="_blank" rel="noopener noreferrer">{{ update.title }}</a><span><a href="{{ url_for('company.company_profile', company_id=update.company_id) }}">{{ update.company_name }}</a></span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</section>
+
+<section class="panel next-steps-panel">
+  <div class="panel-head"><div><h2>⚡ Nästa steg</h2><p class="hint">En snabb överblick över möjligheter att prioritera och uppföljningar som närmar sig.</p></div></div>
+  <div class="next-steps-grid">
+    <section class="next-step-group">
+      <h3>🎯 Att prioritera</h3>
+      {% if apply_opportunities %}<ul class="next-step-list">
+        {% for item in apply_opportunities %}
+        <li><a href="{{ url_for('main.lia_dashboard') }}">{{ item.title }}</a><span>{{ item.company or 'Företag ej angivet' }} · {{ item.opportunity_type }}</span>{% if item.deadline_date %}<small class="{% if item.freshness_state == 'expired' %}text-danger{% endif %}">Sista ansökningsdag {{ item.deadline_date[:10] }}</small>{% endif %}</li>
+        {% endfor %}
+      </ul>{% else %}<p class="empty">Inga möjligheter har status Intressant ännu.</p>{% endif %}
+    </section>
+    <section class="next-step-group">
+      <h3>📨 Att följa upp</h3>
+      {% if followup_opportunities %}<ul class="next-step-list">
+        {% for item in followup_opportunities %}
+        <li><a href="{{ url_for('main.lia_dashboard') }}">{{ item.title }}</a><span>{{ item.company or 'Företag ej angivet' }} · Kontaktad</span></li>
+        {% endfor %}
+      </ul>{% else %}<p class="empty">Inga väntande uppföljningar.</p>{% endif %}
+    </section>
+    <section class="next-step-group">
+      <h3>⏰ Påminnelser</h3>
+      {% if next_reminders %}<ul class="next-step-list">
+        {% for reminder in next_reminders %}
+        <li>
+          {% if reminder.reminder_type == 'company' %}<a href="{{ url_for('company.company_profile', company_id=reminder.company_id) }}">{{ reminder.title }}</a>
+          {% else %}<a href="{{ url_for('main.lia_dashboard') }}">{{ reminder.title }}</a>{% endif %}
+          <span>{{ reminder.context_name }} · {{ reminder.due_date }}{% if reminder.due_date < today_iso %} · <strong class="text-danger">Försenad</strong>{% endif %}</span>
+          <form method="post" action="{{ url_for('main.complete_company_reminder' if reminder.reminder_type == 'company' else 'main.complete_opportunity_reminder', reminder_id=reminder.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to" value="/"><button class="btn" type="submit">Klar</button></form>
+        </li>
+        {% endfor %}
+      </ul>{% else %}<p class="empty">Inga påminnelser för de närmaste sju dagarna.</p>{% endif %}
+    </section>
+  </div>
+</section>
+
+
+
+<dialog class="creator-dialog" id="creatorDialog" aria-labelledby="creatorDialogTitle">
+  <div class="creator-dialog-head">
+    <div class="creator-dialog-identity">
+      <img class="creator-dialog-photo" src="{{ url_for('static', filename='creator-robert-redai.jpg') }}?v=20261220" alt="Robert Redai" loading="eager">
+      <div><p class="eyebrow">BAKOM LIA RADAR</p><h2 id="creatorDialogTitle">👋 Hej, jag heter Robert</h2></div>
+    </div>
+    <button type="button" class="creator-dialog-close" id="closeCreatorDialog" aria-label="Stäng">×</button>
+  </div>
+  <p>Hoppas du gillar LIA Radar! Jag byggde programmet för att göra det lite enklare att hitta en LIA-plats och hålla ordning på nästa steg. Vill du säga hej eller dela en idé? Jag blir glad att höra från dig.</p>
+  <p class="creator-dialog-signoff">— Robert Redai, skapare av LIA Radar</p>
+  <div class="creator-dialog-links">
+    <a class="btn btn-yellow" href="https://www.linkedin.com/in/robert-redai-b30b66136/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+    <span class="creator-github-note">GitHub-projektlänk kommer snart.</span>
+  </div>
+</dialog>
+<script nonce="{{ csp_nonce }}">
+  (() => {
+    const dialog = document.getElementById('creatorDialog');
+    const open = document.getElementById('openCreatorDialog');
+    const close = document.getElementById('closeCreatorDialog');
+    if (!dialog || !open || !close) return;
+    open.addEventListener('click', () => dialog.showModal());
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    });
+  })();
+</script>
+{% endblock %}
+

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="company-import-header">
+  <div>
+    <p class="eyebrow">BULKIMPORT · GRANSKA FÖRE SPARNING</p>
+    <h1 class="page-title">{{ rows|length }} arbetsgivare från dokumentet</h1>
+    <p class="page-sub">Kontrollera den extraherade listan och spara sedan alla nya profiler på en gång. Matchande befintliga profiler kompletteras bara i tomma fält.</p>
+  </div>
+  <a class="btn" href="{{ url_for('main.material_inbox') }}">← Till importkorgen</a>
+</section>
+{% if error %}<div class="flash import-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+  <div class="panel-head"><h2>Källa: {{ item.source_name }}</h2><span class="badge badge-src">LOKALT EXTRAHERAT</span></div>
+  <p class="hint">Originalfilen sparades inte. Uppgifterna nedan kan redigeras. Befintliga företagsprofiler skrivs inte över; om importerad information skiljer sig sparas den som en alternativ uppgift i anteckningar.</p>
+  {% if item.extracted_text %}<details class="material-source-text"><summary>Visa extraherad text</summary><pre>{{ item.extracted_text }}</pre></details>{% endif %}
+</section>
+<section class="panel import-panel">
+  <form method="post" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="bulk-company-wrap">
+      <table class="bulk-company-table">
+        <thead><tr><th>#</th><th>Arbetsgivare *</th><th>Webbplats</th><th>Ort</th><th>Län</th><th>Adress</th><th>Kontaktperson</th><th>Roll</th><th>E-post</th><th>Telefon</th><th>Anteckningar</th><th>Beslut</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><input name="company_name" maxlength="200" required value="{{ row.company_name }}" aria-label="Arbetsgivare {{ loop.index }}"></td>
+            <td><input name="website" maxlength="300" value="{{ row.website }}" placeholder="https://…" aria-label="Webbplats {{ loop.index }}"></td>
+            <td><input name="location" maxlength="160" value="{{ row.location }}" aria-label="Ort {{ loop.index }}"></td>
+            <td><input name="county" maxlength="120" value="{{ row.county }}" aria-label="Län {{ loop.index }}"></td>
+            <td><input name="street_address" maxlength="300" value="{{ row.street_address }}" aria-label="Adress {{ loop.index }}"></td>
+            <td><input name="contact_name" maxlength="200" value="{{ row.contact_name }}" aria-label="Kontaktperson {{ loop.index }}"></td>
+            <td><input name="contact_role" maxlength="160" value="{{ row.contact_role }}" aria-label="Kontaktroll {{ loop.index }}"></td>
+            <td><input name="contact_email" maxlength="254" value="{{ row.contact_email }}" aria-label="E-post {{ loop.index }}"></td>
+            <td><input name="contact_phone" maxlength="80" value="{{ row.contact_phone }}" aria-label="Telefon {{ loop.index }}"></td>
+            <td><textarea name="notes" maxlength="1200" rows="2" aria-label="Anteckningar {{ loop.index }}">{{ row.notes }}</textarea></td>
+            <td>
+              <select name="company_choice" required aria-label="Importbeslut {{ loop.index }}">
+                {% if row.matches|length > 1 %}<option value="" {% if not row.choice %}selected{% endif %}>Välj match…</option>{% endif %}
+                <option value="new" {% if row.choice == 'new' %}selected{% endif %}>Skapa ny profil</option>
+                {% for match in row.matches %}<option value="match:{{ match.id }}" {% if row.choice == 'match:' ~ match.id|string %}selected{% endif %}>Komplettera: {{ match.name }}</option>{% endfor %}
+                <option value="skip" {% if row.choice == 'skip' %}selected{% endif %}>Hoppa över raden</option>
+              </select>
+              {% if row.matches %}<small>Exakt matchning på namn eller webbplats</small>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="import-actions">
+      <a class="btn" href="{{ url_for('main.material_inbox') }}">Avbryt</a>
+      <button class="btn btn-yellow" type="submit">Spara granskade arbetsgivare i företagsregistret</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

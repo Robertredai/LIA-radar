@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block content %}
+{% macro pager(p) %}
+<nav class="inbox-pagination" aria-label="Sidindelning">
+  {% if p.prev_url %}<a class="btn" href="{{ p.prev_url }}" rel="prev">← Föregående</a>{% else %}<span></span>{% endif %}
+  <span>Visar {{ p.first }}–{{ p.last }} av {{ p.total }} · sida {{ p.page }} av {{ p.pages }}</span>
+  {% if p.next_url %}<a class="btn" href="{{ p.next_url }}" rel="next">Nästa →</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endmacro %}
+<header class="inbox-header">
+  <div>
+    <p class="eyebrow">GRANSKA OCH FÖLJ UPP</p>
+    <h1 class="page-title">📥 Nya fynd</h1>
+    <p class="page-sub">En samlad plats för nya jobb, webbträffar och händelser från företag du bevakar.</p>
+  </div>
+  <a class="btn btn-yellow" href="{{ url_for('main.search') }}">🔍 Sök efter fler</a>
+</header>
+
+<form method="get" action="{{ url_for('main.inbox') }}" class="filters inbox-filters" role="search">
+  <p class="inbox-filter-hint">Sökningen gäller alla listor. Spår och inriktning avgränsar sparade möjligheter och webbträffar; företagshändelser söks med text.</p>
+  <label class="inbox-search-label">Sök i inkorgen
+    <input type="search" name="q" value="{{ q }}" maxlength="200" placeholder="Titel, företag, källa eller anteckning…">
+  </label>
+  <label>Spår
+    <select name="track"><option value="all" {% if track == 'all' %}selected{% endif %}>Alla spår</option><option value="lia" {% if track == 'lia' %}selected{% endif %}>LIA / praktik</option></select>
+  </label>
+  <label>Inriktning
+    <select name="area"><option value="">Alla inriktningar</option>{% for category in categories %}<option value="{{ category }}" {% if area == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select>
+  </label>
+  <label>Sortera
+    <select name="sort"><option value="newest" {% if sort == 'newest' %}selected{% endif %}>Nyast först</option><option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Äldst först</option></select>
+  </label>
+  <button class="btn btn-yellow" type="submit">Filtrera</button>
+  {% if q or track != 'all' or area or sort != 'newest' %}<a class="btn" href="{{ url_for('main.inbox') }}">Rensa filter</a>{% endif %}
+</form>
+
+<section class="inbox-counts" aria-label="Antal nya fynd">
+  <a href="#saved"><strong>{{ counts.saved }}</strong><span>Nya möjligheter i planeringen</span></a>
+  <a href="#jobs"><strong>{{ counts.job_candidates }}</strong><span>Webbträffar att granska</span></a>
+  <a href="#company"><strong>{{ counts.company_candidates }}</strong><span>Företagshändelser att granska</span></a>
+</section>
+
+<section class="panel inbox-section" id="jobs">
+  <div class="panel-head"><div><h2>🌐 Webbträffar att granska</h2><p class="hint">Träffarna är kandidater, inte sparade möjligheter. Granska uppgifterna innan de läggs till.</p></div><span class="badge badge-src">{{ counts.job_candidates }} träffar</span></div>
+  {% if job_candidates %}
+  <div class="discovery-list">
+    {% for item in job_candidates %}
+    <article class="discovery-row inbox-card">
+      <div class="discovery-mark">💼</div>
+      <div class="discovery-main">
+        <div class="opp-badges"><span class="badge cat-lia">{{ item.opportunity_type }}</span><span class="badge badge-src">{{ item.category }}</span><span class="badge badge-score">Obekräftad</span></div>
+        <strong>{{ item.title }}</strong>
+        <span class="discovery-meta">{{ item.company or 'Företag ej angivet' }} · {{ item.source_name }} · Hittad {{ item.discovered_at[:16] }}</span>
+        {% if item.snippet %}<span class="discovery-summary">{{ item.snippet }}</span>{% endif %}
+      </div>
+      <div class="discovery-actions">
+        <a class="btn" href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">Öppna källa ↗</a>
+        <a class="btn btn-yellow" href="{{ url_for('main.search', track='lia', review_source_candidate=item.id, return_to='/inkorg') }}">Granska och lägg till</a>
+        <form method="post" action="{{ url_for('main.update_job_source_candidate_status', candidate_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="dismissed"><input type="hidden" name="return_to" value="/inkorg">
+          <button class="btn btn-danger" type="submit">Avvisa</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {{ pager(paginations.jobs) }}
+  {% else %}<p class="empty">Inga väntande webbträffar matchar dina filter. Kör en ny sökning för att kontrollera dina valda källor.</p>{% endif %}
+</section>
+
+<section class="panel inbox-section" id="company">
+  <div class="panel-head"><div><h2>🔔 Händelser från bevakade företag</h2><p class="hint">Nya jobb, praktik och event från företag du valt att bevaka.</p></div><span class="badge badge-src">{{ counts.company_candidates }} träffar</span><a class="btn" href="{{ url_for('main.company_radar') }}">Öppna Företagsbevakning →</a></div>
+  {% if company_candidates %}
+  <div class="discovery-list">
+    {% for item in company_candidates %}
+    <article class="discovery-row inbox-card">
+      <div class="discovery-mark">{{ '📅' if item.update_type == 'event' else '💼' }}</div>
+      <div class="discovery-main">
+        <div class="opp-badges"><span class="badge {% if item.update_type == 'event' %}cat-event{% else %}cat-lia{% endif %}">{{ 'Event' if item.update_type == 'event' else 'Jobb och praktik' }}</span><span class="badge badge-score">Ny · granska</span></div>
+        <strong>{{ item.title }}</strong>
+        <span class="discovery-meta"><a href="{{ url_for('company.company_profile', company_id=item.company_id) }}">{{ item.company_name }}</a> · {{ item.source_name }} · {{ item.provider }}{% if item.published_at %} · Publicerad {{ item.published_at[:10] }}{% endif %}</span>
+        {% if item.snippet %}<span class="discovery-summary">{{ item.snippet }}</span>{% endif %}
+      </div>
+      <div class="discovery-actions">
+        <a class="btn" href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">Öppna källa ↗</a>
+        {% if item.update_type == 'opportunity' %}<a class="btn btn-yellow" href="{{ url_for('main.search', track='all', review_signal=item.id, return_to='/inkorg') }}">Granska och lägg till</a>{% else %}<a class="btn btn-yellow" href="{{ url_for('company.company_profile', company_id=item.company_id) }}#foretagshandelser">Visa hos företaget</a>{% endif %}
+        <form method="post" action="{{ url_for('main.update_company_signal_status', update_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="reviewed"><input type="hidden" name="return_to" value="/inkorg"><button class="btn" type="submit">Markera granskad</button>
+        </form>
+        <form method="post" action="{{ url_for('main.update_company_signal_status', update_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="dismissed"><input type="hidden" name="return_to" value="/inkorg"><button class="btn btn-danger" type="submit">Avvisa</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {{ pager(paginations.company) }}
+  {% else %}<p class="empty">Inga nya företagshändelser matchar dina filter.</p>{% endif %}
+</section>
+
+<section class="panel inbox-section" id="saved">
+  <div class="panel-head"><div><h2>✨ Nya möjligheter i planeringen</h2><p class="hint">De här träffarna är redan sparade från JobTech, RSS eller direktsparande källor.</p></div><span class="badge badge-src">{{ counts.saved }} träffar</span></div>
+  {% if saved_opportunities %}
+  <div class="discovery-list">
+    {% for item in saved_opportunities %}
+    <article class="discovery-row inbox-card">
+      <div class="discovery-mark">🎓</div>
+      <div class="discovery-main">
+        <div class="opp-badges"><span class="badge cat-lia">{{ item.opportunity_type }}</span>{% if item.category %}<span class="badge {{ item.cat_class }}">{{ item.category }}</span>{% endif %}<span class="badge badge-src">{{ item.source }}</span>{% if item.freshness_label %}<span class="badge {% if item.freshness_state == 'expired' %}badge-expired{% else %}badge-stale{% endif %}">{{ item.freshness_label }}</span>{% endif %}</div>
+        <strong>{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</strong>
+        <span class="discovery-meta">{{ item.company or 'Företag ej angivet' }} · Sparad {{ item.date_label }}{% if item.published_at %} · Publicerad {{ item.published_at[:10] }}{% endif %}{% if item.deadline_date %} · Sista ansökningsdag {{ item.deadline_date[:10] }}{% endif %}</span>
+        {% if item.notes %}<span class="discovery-summary">Anteckning: {{ item.notes }}</span>{% endif %}
+      </div>
+      <div class="discovery-actions">
+        <a class="btn btn-yellow" href="{{ url_for('main.lia_dashboard') }}">Öppna i planeringen</a>
+        <form method="post" action="{{ url_for('main.set_status', opp_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="Intressant"><input type="hidden" name="return_to" value="/inkorg"><button class="btn" type="submit">Prioritera</button></form>
+        <form method="post" action="{{ url_for('main.delete', opp_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to" value="/inkorg"><button class="btn btn-danger" type="submit">Flytta till Borttagna</button></form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {{ pager(paginations.saved) }}
+  {% else %}<p class="empty">Inga nya sparade möjligheter matchar dina filter.</p>{% endif %}
+</section>
+{% endblock %}

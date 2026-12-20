@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="lia-dashboard-header">
+  <div>
+    <p class="eyebrow">DIN PRAKTIKPLANERARE</p>
+    <h1 class="page-title">{{ page_icon }} {{ page_title }}</h1>
+    <p class="page-sub">Samla möjligheter, följ upp ansökningar och håll koll på nästa steg från en och samma vy.</p>
+  </div>
+  <div class="lia-dashboard-actions">
+    {% if view == 'active' %}<button class="btn" type="button" id="toggleManualOpportunity">＋ Lägg till möjlighet</button>{% endif %}
+    <a class="btn" href="{{ url_for('main.search', track='lia') }}">🔍 Hitta fler</a>
+    <form method="post" action="{{ url_for('main.collect') }}" class="inline" data-busy-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-yellow" type="submit" data-busy-label="Sökningen startar…">↻ Uppdatera</button>
+    </form>
+  </div>
+</header>
+
+<nav class="organizer-view-tabs" aria-label="Visa aktiva eller borttagna">
+  <a class="{% if view == 'active' %}selected{% endif %}" href="{{ url_for('main.lia_dashboard') }}">Aktiva <span>{{ total }}</span></a>
+  <a class="{% if view == 'deleted' %}selected{% endif %}" href="{{ url_for('main.lia_dashboard', view='deleted') }}">🗑 Borttagna <span>{{ deleted_count }}</span></a>
+</nav>
+
+{% if view == 'active' %}
+<section class="panel add-form organizer-manual-add" id="manualOpportunityPanel" hidden>
+  <div class="panel-head"><div><h2>Lägg till en egen möjlighet</h2><p class="hint">Spara en möjlighet du hittat själv. Rubrik och källänk sparas; lägg dina egna detaljer i anteckningar efteråt.</p></div></div>
+  <form method="post" action="{{ url_for('main.add') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="return_to" value="/lia">
+    <input type="hidden" name="opportunity_type" value="LIA / Praktik">
+    <input type="hidden" name="source" value="Manuell">
+    <label>Titel *<input type="text" name="title" required maxlength="500" placeholder="t.ex. praktik inom IT-säkerhet"></label>
+    <label>Företag<input type="text" name="company" maxlength="200" placeholder="Företagsnamn"></label>
+    <label>Källänk<input type="url" name="url" maxlength="1000" placeholder="https://…"></label>
+    <label>Ort<input type="text" name="location" maxlength="160" placeholder="t.ex. Stockholm / Remote"></label>
+    <label>Publiceringsdatum<input type="date" name="published_at"></label>
+    <label>Sista ansökningsdag<input type="date" name="deadline_date"></label>
+    <label class="full">Egna anteckningar<textarea name="notes" rows="3" maxlength="5000" placeholder="Nästa steg, kontaktperson eller egna noteringar…"></textarea></label>
+    <label>Inriktning<select name="area" required><option value="">Välj inriktning…</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></label>
+    <div class="full actions"><button type="submit" class="btn btn-yellow">Spara i LIA / praktik</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if view == 'active' %}
+<section class="lia-status-board" aria-label="Möjligheter efter status">
+  <a class="lia-status-card status-all {% if not status %}selected{% endif %}" href="{{ url_for('main.lia_dashboard') }}">
+    <span>Alla {{ 'platser' }}</span><strong>{{ total }}</strong><small>hela listan</small>
+  </a>
+  {% for item in statuses %}
+  <a class="lia-status-card {% if status == item %}selected{% endif %}" href="{{ url_for('main.lia_dashboard', status=item) }}">
+    <span>{{ item }}</span><strong>{{ status_counts.get(item, 0) }}</strong><small>{% if item == 'Ny' %}att gå igenom{% elif item == 'Intressant' %}att prioritera{% elif item == 'Kontaktad' %}väntar på svar{% else %}avslutade{% endif %}</small>
+  </a>
+  {% endfor %}
+  <a class="lia-status-card status-saved {% if flagged_only %}selected{% endif %}" href="{{ url_for('main.lia_dashboard', flagged='1') }}">
+    <span>⭐ Prioriterade</span><strong>{{ flagged_count }}</strong><small>markerade {{ 'platser' }}</small>
+  </a>
+</section>
+{% endif %}
+
+{% if view == 'active' %}
+<section class="panel lia-organizer-panel">
+  <div class="panel-head">
+    <div><h2>Överblick och organisering</h2><p class="hint">Filtrera, sortera och uppdatera status direkt i varje kort. Egna anteckningar och företagskopplingar sparas i LIA Radar.</p></div>
+  </div>
+  <form method="get" action="{{ url_for('main.lia_dashboard') }}" class="filters lia-filters">
+    <input type="search" name="q" value="{{ q }}" placeholder="Sök titel, företag, ort eller anteckning…">
+    <select name="status"><option value="">Alla statusar</option>{% for s in statuses %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <select name="area"><option value="">Alla inriktningar</option>{% for c in categories %}<option value="{{ c }}" {% if area == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    <select name="sort" aria-label="Sortera möjligheter">
+      <option value="new" {% if sort == 'new' %}selected{% endif %}>Nyast först</option>
+      <option value="company" {% if sort == 'company' %}selected{% endif %}>Företag A–Ö</option>
+      <option value="status" {% if sort == 'status' %}selected{% endif %}>Status</option>
+      <option value="relevance" {% if sort == 'relevance' %}selected{% endif %}>Relevans</option>
+    </select>
+    <label class="check"><input type="checkbox" name="flagged" value="1" {% if flagged_only %}checked{% endif %}> Prioriterade</label>
+    <button class="btn btn-yellow" type="submit">Visa</button>
+    {% if q or status or area or flagged_only or sort != 'new' %}<a class="btn" href="{{ url_for('main.lia_dashboard') }}">Rensa filter</a>{% endif %}
+  </form>
+</section>
+{% endif %}
+
+<section class="lia-opportunities-list">
+  <div class="lia-list-heading"><h2>{% if view == 'deleted' %}Borttagna LIA- och praktikplatser{% else %}Mina LIA- och praktikplatser{% endif %}</h2><span class="badge cat-lia">{{ opportunities|length }} visade · {{ deleted_count if view == 'deleted' else total }} totalt</span></div>
+  {% if opportunities %}
+    {% for o in opportunities %}
+    {% if view == 'deleted' %}
+    <article class="panel opp-card compact-opportunity-card deleted-opportunity-card">
+      <div class="opp-card-head">
+        <div class="opp-card-title">
+          {% if o.url %}<a href="{{ o.url }}" target="_blank" rel="noopener noreferrer">{{ o.title }}</a>{% else %}<span>{{ o.title }}</span>{% endif %}
+          <div class="opp-meta">
+            {% if o.linked_company_id %}<span>🏢 <a href="{{ url_for('company.company_profile', company_id=o.linked_company_id) }}">{{ o.linked_company_name }}</a></span>{% elif o.company %}<span>🏢 {{ o.company }}</span>{% endif %}
+            {% if o.location %}<span>📍 {{ o.location }}</span>{% endif %}
+            <span>🗑 Borttagen {{ o.deleted_at[:16] }}</span>
+          </div>
+        </div>
+        <span class="badge badge-src">Borttagen</span>
+      </div>
+      <div class="deleted-opportunity-actions">
+        <form method="post" action="{{ url_for('main.restore_opportunity', opp_id=o.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-yellow" type="submit">Återställ</button>
+        </form>
+        <form method="post" action="{{ url_for('main.delete_opportunity_permanently', opp_id=o.id) }}" class="inline" data-confirm="Radera möjligheten permanent? Det går inte att ångra.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-danger" type="submit">Radera permanent</button>
+        </form>
+      </div>
+    </article>
+    {% else %}
+    <article class="panel opp-card compact-opportunity-card status-{{ o.status|lower }}">
+      <div class="opp-card-head">
+        <div class="opp-card-title">
+          {% if o.url %}<a href="{{ o.url }}" target="_blank" rel="noopener noreferrer">{{ o.title }}</a>{% else %}<span>{{ o.title }}</span>{% endif %}
+          <div class="opp-meta">
+            {% if o.linked_company_id %}<span>🏢 <a href="{{ url_for('company.company_profile', company_id=o.linked_company_id) }}">{{ o.linked_company_name }}</a></span>
+            {% elif o.company %}<span>🏢 {{ o.company }}</span>{% endif %}
+            {% if o.location %}<span>📍 {{ o.location }}</span>{% endif %}
+            <span>📅 Sparad {{ o.date_label }}</span>
+            {% if o.published_at %}<span>Publicerad {{ o.published_at[:10] }}</span>{% endif %}
+            {% if o.deadline_date %}<span class="{% if o.freshness_state == 'expired' %}text-danger{% endif %}">⏳ Sista ansökningsdag {{ o.deadline_date[:10] }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="opp-badges">
+          {% if o.opportunity_type %}<span class="badge cat-lia">{{ o.opportunity_type }}</span>{% endif %}
+          {% if o.category %}<span class="badge {{ o.cat_class }}">{{ o.category }}</span>{% endif %}
+          <span class="badge badge-src">{{ o.source }}</span>
+          {% if o.freshness_label %}<span class="badge {% if o.freshness_state == 'expired' %}badge-expired{% else %}badge-stale{% endif %}">{{ o.freshness_label }}</span>{% endif %}
+        </div>
+      </div>
+      {% if o.notes %}<p class="opp-notes-preview"><strong>Mina anteckningar:</strong> {{ o.notes }}</p>{% endif %}
+      <div class="opp-actions organizer-actions">
+        <form method="post" action="{{ url_for('main.set_status', opp_id=o.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to" value="/lia">
+          <select name="status" class="auto-submit-on-change" title="Ändra status">{% for s in statuses %}<option value="{{ s }}" {% if o.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+        </form>
+        <form method="post" action="{{ url_for('main.toggle_flag', opp_id=o.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to" value="/lia">
+          <button type="submit" class="icon-btn {% if o.flagged %}flagged{% endif %}" title="{% if o.flagged %}Ta bort prioritering{% else %}Prioritera{% endif %}">★</button>
+        </form>
+        <form method="post" action="{{ url_for('main.delete', opp_id=o.id) }}" class="inline" data-confirm="Ta bort denna möjlighet?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to" value="/lia"><button type="submit" class="icon-btn danger" title="Ta bort">🗑</button>
+        </form>
+      </div>
+      <div class="organizer-tools">
+        {% if o.reminders %}
+        <div class="opportunity-reminders" aria-label="Uppföljningspåminnelser">
+          <strong>⏰ Uppföljning</strong>
+          {% for reminder in o.reminders %}
+          <form method="post" action="{{ url_for('main.complete_opportunity_reminder', reminder_id=reminder.id) }}" class="opportunity-reminder-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to" value="/lia">
+            <span>{{ reminder.title }} · {{ reminder.due_date }}</span><button class="btn" type="submit">Klar</button>
+          </form>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <details class="organizer-detail">
+          <summary>⏰ Lägg till uppföljningspåminnelse</summary>
+          <form method="post" action="{{ url_for('main.add_opportunity_reminder', opp_id=o.id) }}" class="organizer-note-form opportunity-reminder-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to" value="/lia">
+            <label>Vad ska följas upp? <input type="text" name="title" maxlength="220" placeholder="Exempel: skicka ansökan eller fråga om svar"></label>
+            <label>Påminn mig den här dagen <input type="date" name="due_date" required></label>
+            <button class="btn btn-yellow" type="submit">Spara påminnelse</button>
+          </form>
+        </details>
+        <details class="organizer-detail">
+          <summary>📝 {% if o.notes %}Redigera mina anteckningar{% else %}Lägg till egna anteckningar{% endif %}</summary>
+          <form method="post" action="{{ url_for('main.save_opportunity_notes', opp_id=o.id) }}" class="organizer-note-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <textarea name="notes" rows="3" maxlength="5000" placeholder="Skriv egna anteckningar, nästa steg eller kontaktuppgifter…">{{ o.notes or '' }}</textarea>
+            <button class="btn btn-yellow" type="submit">Spara anteckning</button>
+          </form>
+        </details>
+        <details class="organizer-detail company-link-detail">
+          <summary>🏢 {% if o.linked_company_id %}Kopplad till {{ o.linked_company_name }} · ändra{% else %}Koppla eller skapa företag{% endif %}</summary>
+          <form method="post" action="{{ url_for('main.link_opportunity_company', opp_id=o.id) }}" class="organizer-company-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Välj företag i registret
+              <select name="company_id">
+                <option value="">Välj befintligt företag…</option>
+                {% for company in companies %}<option value="{{ company.id }}" {% if o.linked_company_id == company.id %}selected{% endif %}>{{ company.name }}{% if company.location %} · {{ company.location }}{% endif %}</option>{% endfor %}
+                <option value="new">Skapa ett nytt företag</option>
+              </select>
+            </label>
+            <label>Företagsnamn för nytt företag
+              <input name="company_name" maxlength="200" value="{{ o.company or '' }}" placeholder="Fylls i från möjligheten om känt">
+            </label>
+            <div class="form-grid">
+              <label>Webbplats (valfri)<input name="website" type="url" maxlength="300" placeholder="https://…"></label>
+              <label>Ort (valfri)<input name="location" maxlength="160" value="{{ o.location or '' }}"></label>
+            </div>
+            <button class="btn btn-yellow" type="submit">Koppla / skapa i Företag</button>
+          </form>
+        </details>
+      </div>
+    </article>
+    {% endif %}
+    {% endfor %}
+  {% else %}
+    {% if view == 'deleted' %}
+    <div class="panel empty"><p><strong>Inga borttagna LIA-/praktikplatser.</strong></p><p>Borttagna möjligheter hamnar här. Du kan återställa dem eller radera dem permanent.</p></div>
+    {% else %}
+    <div class="panel empty"><p><strong>Inga möjligheter matchar urvalet.</strong></p><p>Rensa filtren eller leta efter fler LIA-/praktikannonser.</p><a class="btn btn-yellow" href="{{ url_for('main.search', track='lia') }}">Visa sökning</a></div>
+    {% endif %}
+  {% endif %}
+</section>
+<script nonce="{{ csp_nonce }}">
+  (() => {
+    const button = document.getElementById('toggleManualOpportunity');
+    const panel = document.getElementById('manualOpportunityPanel');
+    if (!button || !panel) return;
+    button.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        panel.querySelector('input[name="title"]')?.focus({ preventScroll: true });
+      }
+    });
+  })();
+</script>
+{% endblock %}

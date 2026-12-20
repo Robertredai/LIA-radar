@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="eyebrow"><a href="{{ url_for('company.company_list') }}">FÖRETAGSREGISTER</a> · PROFIL</p>
+<section class="company-profile-hero panel">
+  <div class="company-profile-monogram">{{ company.name[:1]|upper }}</div>
+  <div class="company-profile-title">
+    <h1>{{ company.name }}</h1>
+    <p>{% if company.location %}📍 {{ company.location }}{% endif %}{% if company.county %}{% if company.location %} · {% endif %}{{ company.county }}{% endif %}{% if not company.location and not company.county %}Plats ej angiven{% endif %}</p>
+    {% if company.website %}<a class="company-web" href="{{ company.website }}" target="_blank" rel="noopener noreferrer">{{ company.website }} ↗</a>{% endif %}
+  </div>
+  <div class="company-profile-actions">
+    <a class="btn btn-yellow" href="{{ url_for('company.company_edit', company_id=company.id) }}">✎ Redigera profil</a>
+    <a class="btn" href="{{ url_for('main.material_inbox') }}#post-import">＋ Importera material</a>
+    <form method="post" action="{{ url_for('company.toggle_company_monitoring', company_id=company.id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="active" value="{{ 0 if monitoring and monitoring.active else 1 }}">
+      <button class="btn {% if not monitoring or not monitoring.active %}btn-yellow{% endif %}" type="submit">{% if monitoring and monitoring.active %}⏸ Pausa bevakning{% else %}🔔 Bevaka företag{% endif %}</button>
+    </form>
+  </div>
+  {% if monitoring and monitoring.active %}
+  <p class="company-monitor-health">🔔 Bevakning aktiv · Senast kontrollerad: {{ monitoring.last_checked or 'Inte ännu' }}{% if monitoring.last_error %}<br><strong class="text-danger">Senaste fel:</strong> {{ monitoring.last_error }}{% endif %}</p>
+  {% endif %}
+</section>
+
+<div class="company-profile-grid">
+  <section class="panel company-detail-panel">
+    <div class="panel-head"><h2>Företagsuppgifter</h2></div>
+    <dl class="kv">
+      <dt>Ort / plats</dt><dd>{{ company.location or 'Ej angivet' }}</dd>
+      <dt>Län</dt><dd>{{ company.county or 'Ej angivet' }}</dd>
+      {% if company.street_address %}<dt>Adress</dt><dd>{{ company.street_address }}</dd>{% endif %}
+      {% if company.contact_name %}<dt>Kontaktperson</dt><dd>{{ company.contact_name }}</dd>{% endif %}
+      {% if company.contact_role %}<dt>Kontaktens roll</dt><dd>{{ company.contact_role }}</dd>{% endif %}
+      {% if company.contact_email %}<dt>E-post</dt><dd><a href="mailto:{{ company.contact_email }}">{{ company.contact_email }}</a></dd>{% endif %}
+      {% if company.contact_phone %}<dt>Telefon</dt><dd><a href="tel:{{ company.contact_phone }}">{{ company.contact_phone }}</a></dd>{% endif %}
+      <dt>Koordinater</dt>
+      <dd>{% if company.latitude is not none and company.longitude is not none %}{{ '%.5f'|format(company.latitude) }}, {{ '%.5f'|format(company.longitude) }} <span class="badge badge-src">{{ 'Ungefärlig' if company.coordinate_precision == 'approximate' else 'Exakt' }}</span>{% else %}Inte angivna{% endif %}</dd>
+      {% if company.coordinate_source %}<dt>Koordinatkälla</dt><dd>{{ company.coordinate_source }}</dd>{% endif %}
+      {% if company.notes %}<dt>Anteckningar</dt><dd>{{ company.notes }}</dd>{% endif %}
+      <dt>Profil skapad</dt><dd>{{ company.created_at }}</dd>
+    </dl>
+  </section>
+  <section class="panel company-count-panel">
+    <div class="panel-head"><h2>Kunskapsbas</h2></div>
+    <div class="profile-counts">
+      <div><strong>{{ discoveries|length }}</strong><span>företagssignaler</span></div>
+      <div><strong>{{ opportunities|length }}</strong><span>jobbträffar</span></div>
+    </div>
+    {% if discoveries|length + opportunities|length >= 2 %}<p class="recurring-mark">↻ Återkommande företag</p>{% endif %}
+    {% if not discoveries and not opportunities %}<p class="empty">Inga signaler eller jobbträffar är länkade ännu.</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel company-events-panel" id="foretagshandelser">
+  <div class="panel-head company-events-heading">
+    <div><h2>🔔 Företagsbevakning för {{ company.name }}</h2><p class="hint">Jobb, praktik och event som hittats för just det här företaget. Nya träffar är obekräftade tills du granskar källan.</p></div>
+    <form method="post" action="{{ url_for('company.search_company_events', company_id=company.id) }}" class="company-single-search">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Sök bakåt
+        <select name="lookback_months" aria-label="Söktidsintervall för företaget">
+          {% for months in lookback_choices %}<option value="{{ months }}" {% if months == lookback_months %}selected{% endif %}>{{ months }} månader</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-yellow" type="submit">🔎 Sök företagshändelser</button>
+    </form>
+  </div>
+  <div class="company-events-grid">
+    {% for kind, label, icon in [('opportunity', 'Jobb och praktik', '💼'), ('event', 'Events & Webinars', '📅')] %}
+    <section class="company-events-group">
+      <h3>{{ icon }} {{ label }} <span class="badge badge-src">{{ updates_by_type[kind]|length }}</span></h3>
+      {% if updates_by_type[kind] %}
+      <div class="company-event-list">
+        {% for update in updates_by_type[kind] %}
+        <article class="company-event-item">
+          <div class="company-event-title"><a href="{{ update.source_url }}" target="_blank" rel="noopener noreferrer">{{ update.title }}</a><span class="badge {% if update.status == 'new' %}badge-score{% else %}badge-src{% endif %}">{{ 'Ny · granska' if update.status == 'new' else 'Granskad' if update.status == 'reviewed' else 'Avvisad' }}</span></div>
+          <p>{{ update.source_name }}{% if update.published_at %} · {{ update.published_at[:10] }}{% endif %}</p>
+          {% if update.snippet %}<p class="company-event-snippet">{{ update.snippet }}</p>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty">Inga {{ label|lower }} har hittats för företaget ännu. Starta en riktad sökning här.</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  <p class="company-events-footer"><a class="btn" href="{{ url_for('main.company_radar') }}">Öppna hela Företagsbevakningen →</a></p>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Importerade företagssignaler</h2><a class="btn" href="{{ url_for('main.material_inbox') }}#post-import">＋ Importera material</a></div>
+  {% if discoveries %}
+  <div class="profile-signal-list">
+    {% for item in discoveries %}
+    <article class="profile-signal">
+      <div class="signal-title-row">
+        <div>
+          <h3>{{ item.title or 'Företagssignal' }}</h3>
+          <div class="opp-meta">
+            {% if item.opportunity_type %}<span>{{ item.opportunity_type }}</span>{% endif %}
+            {% if item.source_name %}<span>{{ item.source_name }}</span>{% endif %}
+            {% if item.published_date %}<span>Publicerad: {{ item.published_date }}</span>{% endif %}
+          </div>
+        </div>
+        <span class="badge badge-src">{{ status_labels[item.status] }}</span>
+      </div>
+      {% if item.summary %}<p class="opp-desc">{{ item.summary }}</p>{% endif %}
+      <div class="opp-badges">
+        {% if item.categories %}{% for cat in item.categories.split(' · ') %}<span class="badge cat-ovrigt">{{ cat }}</span>{% endfor %}{% endif %}
+        {% if item.location %}<span class="badge badge-src">📍 {{ item.location }}{% if item.county %}, {{ item.county }}{% endif %}</span>{% endif %}
+        {% if item.deadline_date %}<span class="badge badge-score">Sista ansökningsdag: {{ item.deadline_date }}</span>{% endif %}
+      </div>
+      {% if item.notes %}<p class="signal-notes"><strong>Anteckning:</strong> {{ item.notes }}</p>{% endif %}
+      <div class="signal-actions">
+        {% if item.source_url %}<a class="btn" href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">Öppna källa ↗</a>{% endif %}
+        <a class="btn" href="{{ url_for('company.edit_discovery', discovery_id=item.id) }}">Redigera signal</a>
+        <details class="delete-details"><summary>Ta bort</summary>
+          <form method="post" action="{{ url_for('company.delete_discovery', discovery_id=item.id) }}" class="confirm-delete-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="check"><input type="checkbox" name="confirm" value="yes" required> Ta bort signalen permanent</label>
+            <button class="btn btn-danger" type="submit">Bekräfta borttagning</button>
+          </form>
+        </details>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">Inga importerade företagssignaler är länkade till profilen.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Befintliga jobbträffar</h2><a class="btn" href="{{ url_for('main.search') }}">Öppna Sök nu</a></div>
+  {% if opportunities %}
+  <ul class="opp-list">
+    {% for item in opportunities %}
+    <li class="opp-row">
+      <div class="company-badge">{{ item.title[:1]|upper }}</div>
+      <div class="opp-info">
+        {% if item.url %}<a class="opp-title" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>{% else %}<span class="opp-title">{{ item.title }}</span>{% endif %}
+        <span class="opp-company">{{ item.opportunity_type or '' }}{% if item.location %} · {{ item.location }}{% endif %}</span>
+      </div>
+      <span class="badge {{ 'cat-soc' if item.category == 'Blue Team' else 'cat-cyber' if item.category == 'Red Team' else 'cat-natverk' }}">{{ item.category or 'Säkerhet' }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">Inga befintliga jobbträffar är länkade ännu.</p>{% endif %}
+</section>
+
+<details class="company-delete-details">
+  <summary>Ta bort företagsprofil…</summary>
+  <div class="panel delete-warning">
+    <p>Profilen tas bort, men importerade signaler och jobbträffar bevaras och blir okopplade. Den här åtgärden kan inte ångras.</p>
+    <form method="post" action="{{ url_for('company.company_delete', company_id=company.id) }}" class="confirm-delete-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="check"><input type="checkbox" name="confirm" value="yes" required> Jag förstår och vill ta bort {{ company.name }}</label>
+      <button class="btn btn-danger" type="submit">Ta bort företagsprofil</button>
+    </form>
+  </div>
+</details>
+{% endblock %}

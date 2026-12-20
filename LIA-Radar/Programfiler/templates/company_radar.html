@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% macro update_cards(items, empty_message) %}
+  {% if items %}
+  <div class="discovery-list">
+    {% for update in items %}
+    <article class="discovery-row radar-update">
+      <div class="discovery-mark">{% if update.update_type == 'event' %}📅{% elif update.update_type == 'opportunity' %}💼{% else %}📰{% endif %}</div>
+      <div class="discovery-main">
+        <div class="opp-badges">
+          <span class="badge {% if update.update_type == 'event' %}cat-event{% elif update.update_type == 'opportunity' %}cat-lia{% else %}badge-src{% endif %}">{% if update.update_type == 'event' %}📅 Event{% else %}💼 Jobb och praktik{% endif %}</span>
+          <span class="badge badge-src">{{ 'Ny · granska' if update.status == 'new' else 'Granskad' if update.status == 'reviewed' else 'Avvisad' }}</span>
+        </div>
+        <strong>{{ update.title }}</strong>
+        <span class="discovery-meta"><a href="{{ url_for('company.company_profile', company_id=update.profile_id) }}">{{ update.company_name }}</a> · {{ update.source_name }} · {{ update.provider }}{% if update.published_at %} · {% if update.update_type == 'event' %}Händelsedatum{% else %}Publicerad{% endif %} {{ update.published_at[:10] }}{% endif %}</span>
+        {% if update.snippet %}<span class="discovery-summary">{{ update.snippet }}</span>{% endif %}
+        <span class="discovery-meta">Hittad {{ update.discovered_at[:16] }}</span>
+      </div>
+      <div class="discovery-actions">
+        <a class="btn" href="{{ update.source_url }}" target="_blank" rel="noopener noreferrer">Öppna källa ↗</a>
+        <form method="post" action="{{ url_for('main.add_company_reminder', update_id=update.id) }}" class="radar-reminder-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="sr-only" for="reminder-{{ update.id }}">Påminnelsedatum</label>
+          <input id="reminder-{{ update.id }}" type="date" name="due_date" required>
+          <button class="btn" type="submit">Påminn mig</button>
+        </form>
+        {% if update.status == 'new' %}
+        <form method="post" action="{{ url_for('main.update_company_signal_status', update_id=update.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="reviewed">
+          <button class="btn btn-yellow" type="submit">Markera granskad</button>
+        </form>
+        <form method="post" action="{{ url_for('main.update_company_signal_status', update_id=update.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="dismissed">
+          <button class="btn btn-danger" type="submit">Avvisa</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">{{ empty_message }}</p>{% endif %}
+{% endmacro %}
+<section class="company-import-header">
+  <div>
+    <p class="eyebrow">FÖRETAG · JOBB, LIA OCH EVENT</p>
+    <h1 class="page-title">🔔 Företagsbevakning</h1>
+    <p class="page-sub">Hitta, sortera och granska 💼 jobb och praktik samt 📅 event hos bevakade företag. Träffar är obekräftade tills du granskar dem.</p>
+  </div>
+  <form method="post" action="{{ url_for('main.run_company_radar') }}" class="company-lookback-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="return_to" value="{{ url_for('main.company_radar') }}">
+    <label>Hämta händelser från senaste
+      <select name="lookback_months">
+        {% for months in lookback_choices %}<option value="{{ months }}" {% if months == lookback_months %}selected{% endif %}>{{ months }} månader</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn btn-yellow" type="submit">▶ Kontrollera bevakade företag</button>
+  </form>
+</section>
+<p class="lookback-note">Tidsintervallet begränsar nya sökningar och gäller även schemalagda körningar. Äldre sparade händelser tas inte bort. Standardvalet är sex månader.</p>
+
+<section class="panel radar-provider-panel">
+  <div class="panel-head"><h2>Bevakningskällor</h2><span class="badge badge-src">LOKALT LAGRAT</span></div>
+  <p>Karriärsidor kontrolleras för bevakade företagsprofiler som har en webbplatsadress. Programmet följer begränsat upp jobb/praktikannonser och event. Träffar sparas först som obekräftade signaler för din granskning. {% if serpapi_enabled %}Google-sökträffar är också aktiverade, inklusive offentligt indexerade LinkedIn-länkar. Användning denna månad: {{ serpapi_calls }} av {{ serpapi_monthly_cap }} lokala API-anrop.{% else %}Valfri SerpApi-nyckel kan bredda webbsökningen; ingen sådan API-sökning görs innan du lägger till nyckeln.{% endif %}</p>
+  <p class="hint">Direktläsning begränsas till högst 100 företagswebbplatser och ett litet antal sidor per körning. Upptäckt sker på företagets webbplats; relevanta jobbdetaljlänkar kan följas till en extern rekryteringsplattform. URL:er kontrolleras mot privata nätverksadresser och robots.txt följs; sidor som nekar hämtning hoppas över. Söktjänster får företagsnamn och sökord, aldrig privata anteckningar eller dokument. Eventuella leverantörsvillkor och kvoter gäller; LIA Radar gör inga automatiska betalningar. Resultat lagras lokalt som obekräftade signaler med länk och utdrag. Appen öppnar eller skrapar inte LinkedIn-sidor.</p>
+  {% if serpapi_enabled %}
+  <form method="post" action="{{ url_for('main.remove_serpapi_key') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Ta bort sparad söknyckel</button>
+  </form>
+  {% else %}
+  <form method="post" action="{{ url_for('main.save_serpapi_key') }}" class="settings-form radar-key-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>SerpApi-nyckel (sparas i Windows Credential Manager, inte i SQLite)
+      <input type="password" name="api_key" maxlength="512" autocomplete="new-password" required>
+    </label>
+    <button class="btn" type="submit">Spara nyckel och aktivera webbsökning</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Bevakade företag</h2><a class="btn" href="{{ url_for('company.company_list') }}">Välj företag i registret</a></div>
+  {% if watched %}
+  <ul class="unmapped-list">
+    {% for company in watched %}
+    <li><a href="{{ url_for('company.company_profile', company_id=company.id) }}"><strong>{{ company.name }}</strong></a>
+      <span>{{ company.location or 'Plats ej angiven' }} · {{ company.new_count }} nya händelser · Senast kontrollerad: {{ company.last_checked or 'Inte ännu' }}{% if company.last_error %} · <strong class="text-danger" title="{{ company.last_error }}">Kontrollera fel</strong>{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">Inga företag bevakas ännu. Öppna ett företag i registret och tryck på “Bevaka företag”.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Händelser från bevakade företag</h2><p class="hint">Som standard visas bara händelser från företag du aktivt har valt att bevaka. Du kan även växla till alla företag.</p></div></div>
+  <form method="get" action="{{ url_for('main.company_radar') }}" class="filters lia-filters radar-filter-form">
+    <label>Företag
+      <select name="companies">
+        <option value="watched" {% if company_scope == 'watched' %}selected{% endif %}>Endast bevakade företag</option>
+        <option value="all" {% if company_scope == 'all' %}selected{% endif %}>Alla företag</option>
+      </select>
+    </label>
+    <label>Enskilt företag
+      <select name="company_id">
+        <option value="all">Alla i urvalet</option>
+        {% for company in company_options %}<option value="{{ company.id }}" {% if company_id_filter == company.id %}selected{% endif %}>{{ company.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Status
+      <select name="status">
+        <option value="new" {% if status_filter == 'new' %}selected{% endif %}>Nya · granska</option>
+        <option value="reviewed" {% if status_filter == 'reviewed' %}selected{% endif %}>Granskade</option>
+        <option value="dismissed" {% if status_filter == 'dismissed' %}selected{% endif %}>Avvisade</option>
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Alla statusar</option>
+      </select>
+    </label>
+    <label>Kategori
+      <select name="type">
+        <option value="all" {% if type_filter == 'all' %}selected{% endif %}>💼 Jobb och praktik + 📅 Event</option>
+        <option value="opportunity" {% if type_filter == 'opportunity' %}selected{% endif %}>💼 Jobb och praktik</option>
+        <option value="event" {% if type_filter == 'event' %}selected{% endif %}>📅 Event och webbinarier</option>
+      </select>
+    </label>
+    <label>Sortera
+      <select name="sort">
+        <option value="new" {% if sort_filter == 'new' %}selected{% endif %}>Nyast först</option>
+        <option value="old" {% if sort_filter == 'old' %}selected{% endif %}>Äldst först</option>
+        <option value="company" {% if sort_filter == 'company' %}selected{% endif %}>Företag A–Ö</option>
+        <option value="title" {% if sort_filter == 'title' %}selected{% endif %}>Rubrik A–Ö</option>
+      </select>
+    </label>
+    <button class="btn btn-yellow" type="submit">Visa händelser</button>
+    <a class="btn" href="{{ url_for('main.company_radar') }}">Rensa filter</a>
+  </form>
+</section>
+
+<section class="panel radar-category-panel radar-events">
+  <div class="panel-head"><h2>📅 Events &amp; Webinars</h2><span class="badge cat-event">{{ updates_by_type.event|length }}</span></div>
+  <p class="hint">Evenemang, webbinarier, workshops och seminarier från bevakade företag.</p>
+  {{ update_cards(updates_by_type.event, 'Du har inte valt några bevakade företag ännu. Gå till en företagsprofil och välj Bevaka företag.' if company_scope == 'watched' and not watched else 'Inga event eller webbinarier matchar urvalet. Prova Alla statusar eller kör en bevakning.') }}
+</section>
+
+<section class="panel radar-category-panel radar-opportunities">
+  <div class="panel-head"><h2>💼 Jobb och praktik</h2><span class="badge cat-lia">{{ updates_by_type.opportunity|length }}</span></div>
+  {{ update_cards(updates_by_type.opportunity, 'Du har inte valt några bevakade företag ännu. Gå till en företagsprofil och välj Bevaka företag.' if company_scope == 'watched' and not watched else 'Inga jobb- eller praktikmöjligheter matchar urvalet. Prova Alla statusar eller kör en bevakning.') }}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Påminnelser</h2></div>
+  {% if reminders %}
+  <ul class="unmapped-list">
+    {% for reminder in reminders %}
+    <li><strong>{{ reminder.title }}</strong><span>{{ reminder.company_name }} · Förfallodatum {{ reminder.due_date }}</span>
+      <form method="post" action="{{ url_for('main.complete_company_reminder', reminder_id=reminder.id) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">Markera klar</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">Inga väntande påminnelser.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Senaste bevakningskörningar</h2></div>
+  {% if runs %}<div class="runs-table-wrap"><table class="runs-table"><thead><tr><th>Start</th><th>Företag</th><th>Flöden</th><th>Träffar</th><th>Nya</th><th>Sök-API</th><th>Fel</th></tr></thead><tbody>
+    {% for run in runs %}<tr><td>{{ run.started_at[:16] }}</td><td>{{ run.companies_checked }}</td><td>{{ run.feeds_checked }}</td><td>{{ run.results_found }}</td><td>{{ run.new_updates }}</td><td>{{ run.search_api_calls }}</td><td>{{ run.error or '' }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="empty">Ingen bevakningskörning ännu.</p>{% endif %}
+</section>
+{% endblock %}

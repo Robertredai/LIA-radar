@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="search-page-heading">
+  <div>
+    <p class="eyebrow">SÖK OCH ORGANISERA</p>
+    <h1 class="page-title">🎓 LIA / praktik</h1>
+    <p class="page-sub">Hitta LIA- och praktikplatser inom IT-säkerhet. Filtrera och samla relevanta möjligheter i din arbetsyta.</p>
+  </div>
+  <div class="search-heading-note"><span>🛡️</span><span>Annonsens fulltext visas inte här. Spara rubrik och källänk, och skriv egna noteringar i arbetsytan.</span></div>
+</header>
+
+<section class="panel search-toolbar-panel">
+  <form method="get" action="{{ url_for('main.search') }}" class="search-filters-grid">
+    <input type="hidden" name="track" value="{{ track }}">
+    <label class="search-filter search-filter-query"><span>Sök möjligheter</span><input type="search" name="q" value="{{ q }}" placeholder="Sök titel, företag eller text…"></label>
+    <label class="search-filter"><span>Status</span><select name="status"><option value="">Alla statusar</option>{% for s in statuses %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <label class="search-filter"><span>Inriktning</span><select name="area"><option value="">Alla inriktningar</option>{% for c in categories %}<option value="{{ c }}" {% if area == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <label class="search-filter search-filter-check"><input type="checkbox" name="flagged" value="1" {% if flagged_only %}checked{% endif %}><span>Endast flaggade</span></label>
+    <button type="submit" class="btn btn-yellow search-filter-submit">Filtrera träffar</button>
+  </form>
+  <div class="search-actions-row">
+    <div class="search-actions-primary">
+      <button type="button" class="btn" id="toggleAdd">＋ Lägg till möjlighet</button>
+      <form method="post" action="{{ url_for('main.collect') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-yellow" title="Avbryt pågående sökning och starta en ny">↻ Ny sökning</button>
+      </form>
+    </div>
+  </div>
+  <aside class="search-source-note"><span aria-hidden="true">🌐</span><p>Webbannonser hämtas från dina <strong>aktiva, valda jobb-/LIA-sidor</strong>. <a href="{{ url_for('main.settings') }}">Hantera valda sidor i Inställningar</a>. Platsbanken/JobTech och aktiverade RSS-källor fortsätter som vanligt.</p></aside>
+</section>
+
+{% if company_candidates %}
+<section class="panel search-web-candidates">
+  <h2>🌐 Nya webbannonser att granska</h2>
+  <p class="hint">De här företagsannonserna är inte sparade som möjligheter ännu. Öppna källan eller granska och rätta uppgifterna innan du sparar.</p>
+  <div class="discovery-list">
+    {% for candidate in company_candidates %}
+    <article class="discovery-row radar-update">
+      <div class="discovery-mark">💼</div>
+      <div class="discovery-main">
+        <div class="opp-badges"><span class="badge cat-lia">Obekräftad · granska</span><span class="badge badge-src">{{ candidate.opportunity_type }}</span><span class="badge badge-src">{{ candidate.category }}</span></div>
+        <strong>{{ candidate.title }}</strong>
+        <span class="discovery-meta">{{ candidate.company or 'Företag ej angivet' }} · {{ candidate.source_name }} · Hittad {{ candidate.discovered_at[:16] }}</span>
+        {% if candidate.snippet %}<span class="discovery-summary">{{ candidate.snippet }}</span>{% endif %}
+      </div>
+      <div class="discovery-actions">
+        <a class="btn" href="{{ candidate.source_url }}" target="_blank" rel="noopener noreferrer">Öppna källa ↗</a>
+        <a class="btn btn-yellow" href="{{ url_for('main.search', track=track, q=q, review_signal=candidate.signal_id if candidate.candidate_kind == 'company_update' else None, review_source_candidate=candidate.signal_id if candidate.candidate_kind == 'job_source' else None) }}">Granska och lägg till</a>
+        <form method="post" action="{{ url_for('main.update_job_source_candidate_status', candidate_id=candidate.signal_id) if candidate.candidate_kind == 'job_source' else url_for('main.update_company_signal_status', update_id=candidate.signal_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="dismissed"><input type="hidden" name="return_to" value="{{ url_for('main.search') }}">
+          <button class="btn btn-danger" type="submit">Avvisa</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel add-form" id="addForm" {% if not review_draft %}hidden{% endif %}>
+  <h2>{% if review_draft %}Granska webbannons före sparning{% else %}Lägg till möjlighet manuellt{% endif %}</h2>
+  <p class="hint">{% if review_draft %}Kontrollera titel och källa innan du sparar. Annonsens fulltext sparas inte; öppna källänken för detaljer.{% else %}Lägg till rubrik, företag och källänk manuellt. Full annonsbeskrivning sparas inte; egna anteckningar och datum kan fyllas i här.{% endif %}</p>
+  <form method="post" action="{{ url_for('main.add') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if review_draft %}{% if review_draft.candidate_kind == 'job_source' %}<input type="hidden" name="source_candidate_id" value="{{ review_draft.signal_id }}">{% else %}<input type="hidden" name="source_signal_id" value="{{ review_draft.signal_id }}">{% endif %}<input type="hidden" name="return_track" value="{{ track }}"><input type="hidden" name="return_q" value="{{ q }}">{% if inbox_return %}<input type="hidden" name="return_to" value="/inkorg">{% endif %}{% endif %}
+    <label>Titel *<input type="text" name="title" required placeholder="t.ex. LIA SOC-analytiker eller penetration testing" value="{{ review_draft.title if review_draft else '' }}"></label>
+    <label>Företag<input type="text" name="company" placeholder="Företagsnamn" value="{{ review_draft.company if review_draft else '' }}"></label>
+    <label>Länk (URL)<input type="url" name="url" placeholder="https://…" value="{{ review_draft.source_url if review_draft else '' }}"></label>
+    <label>Källa<select name="source">{% for s in sources %}<option value="{{ s }}" {% if review_draft and s == review_draft.source %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Ort<input type="text" name="location" placeholder="t.ex. Stockholm / Remote" value="{{ review_draft.location if review_draft else '' }}"></label>
+    <label>Publiceringsdatum<input type="date" name="published_at"></label>
+    <label>Sista ansökningsdag<input type="date" name="deadline_date"></label>
+    <label class="full">Egna anteckningar<textarea name="notes" rows="3" maxlength="5000" placeholder="Skriv egna noteringar, nästa steg eller kontaktuppgifter…"></textarea></label>
+    <label>Typ<select name="opportunity_type" required><option value="">– Välj –</option>{% for t in opportunity_types %}<option value="{{ t }}" {% if review_draft and t == review_draft.opportunity_type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Inriktning<select name="area" required><option value="">– Välj –</option>{% for c in categories_all %}<option value="{{ c }}" {% if review_draft and c == review_draft.category %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <div class="full actions"><button type="submit" class="btn btn-yellow">{% if review_draft %}Spara granskad möjlighet{% else %}Spara möjlighet{% endif %}</button></div>
+  </form>
+</section>
+
+<section>
+  {% if opportunities %}{% for o in opportunities %}{% include "_opp_card.html" %}{% endfor %}
+  {% elif not company_candidates %}<div class="panel empty"><p><strong>Inga träffar i den här listan.</strong></p><p>Starta en sökning eller lägg till en passande möjlighet manuellt.</p></div>
+  {% else %}<div class="panel empty"><p>Inga sparade möjligheter matchar filtren. Webbannonser att granska visas ovan.</p></div>{% endif %}
+</section>
+
+<script nonce="{{ csp_nonce }}">
+  const btn = document.getElementById('toggleAdd');
+  const form = document.getElementById('addForm');
+  btn.addEventListener('click', () => { form.hidden = !form.hidden; });
+</script>
+{% endblock %}

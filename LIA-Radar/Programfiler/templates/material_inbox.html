@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="company-import-header">
+  <div>
+    <p class="eyebrow">LOKAL DOKUMENT- OCH LÄNKIMPORT</p>
+    <h1 class="page-title">Importera material</h1>
+    <p class="page-sub">Importera dokument, länkar och inklistrade företagsinlägg från samma flik. Granska uppgifterna innan de sparas i företagsregistret.</p>
+  </div>
+  <a class="btn" href="{{ url_for('main.overview') }}">← Till översikten</a>
+</section>
+
+{% if error %}<div class="flash import-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel material-upload-panel">
+  <div class="panel-head"><h2>1. Lägg till dokument och länkar</h2><span class="badge badge-src">LOKAL GRANSKNING</span></div>
+  <p class="hint">Stöds: textbaserad PDF, DOCX, XLSX, PPTX, TXT, Markdown, CSV, HTML och exporterad e-post (.eml). Arbetsgivartabeller läses från XLSX/CSV och tydligt märkta arbetsgivarblock eller tabeller från PDF/text. Max 10 filer, 8 MB per fil och 20 MB totalt. Originalfiler sparas inte. Skannade PDF:er kräver OCR och måste tills vidare hanteras manuellt.</p>
+  <form method="post" enctype="multipart/form-data" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Dokument (välj flera)
+      <input type="file" name="files" multiple accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.html,.htm,.eml">
+    </label>
+    <label>Länkar (en per rad)
+      <textarea name="links" rows="5" maxlength="24000" placeholder="https://företag.se/karriar\nhttps://källa.se/inlägg"></textarea>
+    </label>
+    <p class="privacy-note">Filer läses i minnet och sparas inte som original. Extraherad text sparas lokalt i granskningskorgen. Offentliga webbsidor hämtas bara efter att du skickat formuläret, och bara om robots.txt tillåter det. LinkedIn hämtas inte automatiskt; länken kan sparas och text klistras in manuellt.</p>
+    <button class="btn btn-yellow" type="submit">Analysera och lägg i granskningskorgen →</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Granskningskorg</h2><span class="badge badge-src">SENASTE 60</span></div>
+  {% if items %}
+  <div class="discovery-list">
+    {% for item in items %}
+    <article class="discovery-row">
+      <div class="discovery-mark">{% if item.source_type == 'document' %}▤{% elif item.source_type == 'web_link' %}↗{% else %}⌕{% endif %}</div>
+      <div class="discovery-main">
+        <strong>{{ item.source_name }}</strong>
+        <span class="discovery-meta">{% if item.source_type == 'document' %}Dokument{% elif item.source_type == 'web_link' %}Hämtad webbsida{% else %}Länk för manuell granskning{% endif %} · {{ item.created_at[:16] }}</span>
+        {% if item.source_url %}<a class="company-web" href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">{{ item.source_url }}</a>{% endif %}
+        {% if item.extraction_note %}<span class="discovery-summary">{{ item.extraction_note }}</span>{% endif %}
+      </div>
+      <div class="discovery-actions">
+        {% if item.status == 'needs_review' %}<a class="btn btn-yellow" href="{{ url_for('main.review_material', item_id=item.id) }}">{% if item.company_count %}Granska {{ item.company_count }} arbetsgivare{% else %}Granska och sortera{% endif %}</a>
+        {% elif item.status == 'saved' %}<span class="badge cat-lia">Sparad</span>
+        {% else %}<span class="badge badge-src">Avvisad</span>{% endif %}
+        <form method="post" action="{{ url_for('main.delete_material', item_id=item.id) }}" class="material-delete-form" data-confirm="Ta bort importposten permanent?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="confirm" value="yes">
+          <button class="btn btn-danger" type="submit">Ta bort</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">Importkorgen är tom. Lägg till dokument eller länkar ovan.</p>{% endif %}
+</section>
+{% endblock %}

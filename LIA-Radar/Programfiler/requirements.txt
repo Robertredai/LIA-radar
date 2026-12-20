@@ -1,0 +1,3 @@
+# Default Windows install entry point; it forwards to the complete hash-locked set.
+--require-hashes
+-r requirements-windows.lock
