@@ -1,3 +1,7 @@
+<img width="3774" height="1878" alt="lia plats" src="https://github.com/user-attachments/assets/1e3eacf1-14f9-42c6-a3b4-2e8f4d2718f8" />
+<img width="3774" height="1878" alt="kolla företag" src="https://github.com/user-attachments/assets/f9197596-5b20-4b6e-a316-2eabae225014" />
+<img width="3774" height="1878" alt="importera företag" src="https://github.com/user-attachments/assets/1de9dcb5-a789-4829-b146-b654f6eb3411" />
+<img width="3774" height="1874" alt="dashbord" src="https://github.com/user-attachments/assets/5e3da0e1-0349-41ab-b885-c0747a3f85f9" />
 # LIA Radar
 
 LIA Radar är en lokal webbapplikation för att hitta, granska och följa praktik- och traineeplatser inom IT-säkerhet. Den samlar in relevanta annonser och möjligheter i Sverige och lagrar ansökningsdata lokalt i SQLite.
