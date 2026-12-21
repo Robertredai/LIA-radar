@@ -1,30 +1,30 @@
 # LIA Radar
 
-LIA Radar is a local web application for discovering, reviewing, and tracking internship and trainee opportunities in IT security. It collects relevant postings in Sweden and stores application data locally in SQLite.
+LIA Radar är en lokal webbapplikation för att hitta, granska och följa praktik- och traineeplatser inom IT-säkerhet. Den samlar in relevanta annonser och möjligheter i Sverige och lagrar ansökningsdata lokalt i SQLite.
 
-The application supports focused searches across Blue Team, Red Team, and other IT security roles, with local company profiles, monitoring, material review, and CSV/database exports.
+Applikationen stöder riktade sökningar inom Blue Team, Red Team och andra områden inom IT-säkerhet, med lokala företagsprofiler, bevakning, materialgranskning samt export till CSV och databas.
 
-## Features
+## Funktioner
 
-- Local SQLite data storage
-- Blue Team, Red Team, and general IT security matching
-- JobTech/Platsbanken, RSS, and user-selected web source collection
-- Company profiles and company monitoring
-- Interactive maps with Leaflet
-- Local PDF, Word, Excel, presentation, text, CSV, HTML, and email material review
-- Opportunity planning, statuses, notes, reminders, and CSV export
-- Windows Task Scheduler support for scheduled company checks
+- Lokal datalagring med SQLite
+- Matchning mot Blue Team, Red Team och allmänna IT-säkerhetsroller
+- Insamling av annonser från JobTech/Platsbanken, RSS och webbkällor som användaren själv väljer
+- Företagsprofiler och företagsbevakning
+- Interaktiva kartor med Leaflet
+- Lokal granskning av PDF-, Word-, Excel-, presentations-, text-, CSV-, HTML- och e-postmaterial
+- Planering av möjligheter, statusar, anteckningar, påminnelser och CSV-export
+- Stöd för schemalagd företagsbevakning via Windows Schemaläggaren
 
-## Technology
+## Teknik
 
-- Python and Flask
+- Python och Flask
 - SQLite
-- Jinja templates
-- HTML, CSS, and JavaScript
-- Leaflet for maps
-- Windows batch scripts for local setup and scheduled monitoring
+- Jinja-mallar
+- HTML, CSS och JavaScript
+- Leaflet för kartor
+- Windows-batchfiler för lokal installation och schemalagd bevakning
 
-## Project layout
+## Projektstruktur
 
 ```text
 .
@@ -45,19 +45,19 @@ The application supports focused searches across Blue Team, Red Team, and other 
 └── första versionen lia.zip
 ```
 
-The original uploaded ZIP is retained alongside the extracted project.
+Den ursprungliga uppladdade ZIP-filen finns kvar bredvid det uppackade projektet.
 
-## Windows quick start
+## Snabbstart för Windows
 
-1. Install Python 3.11 or newer and select **Add python.exe to PATH**.
-2. Open `LIA-Radar/Starta-LIA-Radar.bat`.
-3. The start script creates or updates the local environment and opens the application at `http://127.0.0.1:5000`.
+1. Installera Python 3.11 eller senare och välj **Add python.exe to PATH** under installationen.
+2. Öppna `LIA-Radar/Starta-LIA-Radar.bat`.
+3. Startskriptet skapar eller uppdaterar den lokala miljön och öppnar applikationen på `http://127.0.0.1:5000`.
 
-Keep the `LIA Radar - server` terminal window open while using the application.
+Låt terminalfönstret **LIA Radar - server** vara öppet medan du använder applikationen.
 
-For the full Windows setup and feature documentation, see [`LIA-Radar/Programfiler/README.md`](LIA-Radar/Programfiler/README.md).
+För fullständig dokumentation om installation och funktioner i Windows, se [`LIA-Radar/Programfiler/README.md`](LIA-Radar/Programfiler/README.md).
 
-## Manual installation
+## Manuell installation
 
 ### Windows
 
@@ -69,7 +69,7 @@ py -m pip install --require-hashes -r requirements-windows.lock
 python run.py
 ```
 
-### Other platforms
+### Andra plattformar
 
 ```bash
 cd LIA-Radar/Programfiler
@@ -79,37 +79,37 @@ python -m pip install --require-hashes -r requirements.lock
 python run.py
 ```
 
-Open `http://127.0.0.1:5000` in a browser.
+Öppna `http://127.0.0.1:5000` i en webbläsare.
 
-## Configuration
+## Konfiguration
 
-The application runs on loopback by default. Supported environment variables are:
+Applikationen körs som standard endast lokalt på datorn. Följande miljövariabler stöds:
 
-| Variable | Default | Purpose |
-|---|---:|---|
-| `HOST` | `127.0.0.1` | Local bind address; remote bind addresses are rejected |
-| `PORT` | `5000` | Local web server port |
-| `DEBUG` | `0` | Debug mode is disabled |
-| `LIA_RADAR_SECRET_KEY` | Generated at startup | Stable Flask session key |
-| `LIA_RADAR_SERPAPI_KEY` | Not set | Optional SerpApi key; Windows Credential Manager is used by the application when available |
+| Variabel | Standardvärde | Syfte |
+|---|---|---|
+| `HOST` | `127.0.0.1` | Lokal bindningsadress. Adresser som tillåter fjärråtkomst avvisas. |
+| `PORT` | `5000` | Webbserverns port |
+| `DEBUG` | `0` | Felsökningsläge är avstängt |
+| `LIA_RADAR_SECRET_KEY` | Genereras vid start | Stabil sessionsnyckel för Flask |
+| `LIA_RADAR_SERPAPI_KEY` | Inte angiven | Valfri SerpApi-nyckel. Windows Credential Manager används av applikationen när det är tillgängligt. |
 
-Do not commit API keys or local database files. SerpApi data handling and optional key storage are documented in the application README.
+Lägg inte in API-nycklar eller lokala databasfiler i GitHub-arkivet. Hantering av SerpApi-data och valfri lagring av API-nycklar beskrivs i applikationens README-fil.
 
-## Testing
+## Testning
 
-Run the test suite from `LIA-Radar/Programfiler`:
+Kör testsviten från `LIA-Radar/Programfiler`:
 
 ```bash
 python -m pytest
 ```
 
-## Data and privacy
+## Data och integritet
 
-- Application data is stored locally under `data/lia_radar.db`.
-- The project does not include application database data or credentials.
-- External pages and APIs are used only for collection features that you enable or run.
-- File imports are processed locally and original uploaded files are not retained.
+- Applikationens data lagras lokalt i `data/lia_radar.db`.
+- Projektet innehåller inga applikationsdatabaser eller inloggningsuppgifter.
+- Externa webbsidor och API:er används endast för de insamlingsfunktioner som du själv aktiverar eller kör.
+- Importerade filer behandlas lokalt och de ursprungliga uppladdade filerna sparas inte.
 
-## Security
+## Säkerhet
 
-The application is intended for local use. Forms use CSRF protection, loopback binding is restricted, imported URLs are validated, private network targets are blocked, and dependencies are pinned with hash-locked requirement files.
+Applikationen är avsedd för lokal användning. Formulär använder CSRF-skydd, bindning till loopback-adress är begränsad, importerade URL:er valideras, adresser till privata nätverk blockeras och beroenden är versionslåsta med hashkontrollerade kravfiler.
